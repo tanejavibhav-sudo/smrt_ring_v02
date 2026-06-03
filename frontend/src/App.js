@@ -11,7 +11,7 @@ import { Login } from '@/pages/Login';
 import { Register } from '@/pages/Register';
 import { Pair } from '@/pages/Pair';
 import { Dashboard } from '@/pages/Dashboard';
-import { HeartRate, SpO2, Temperature, Stress } from '@/pages/MetricDetails';
+import { HeartRate, SpO2, Temperature, Stress, HRV } from '@/pages/MetricDetails';
 import { Sleep } from '@/pages/Sleep';
 import { Activity } from '@/pages/Activity';
 import { Insights } from '@/pages/Insights';
@@ -42,6 +42,7 @@ function App() {
               <Route path="/spo2" element={<Shell><ProtectedRoute><SpO2 /></ProtectedRoute></Shell>} />
               <Route path="/temperature" element={<Shell><ProtectedRoute><Temperature /></ProtectedRoute></Shell>} />
               <Route path="/stress" element={<Shell><ProtectedRoute><Stress /></ProtectedRoute></Shell>} />
+              <Route path="/hrv" element={<Shell><ProtectedRoute><HRV /></ProtectedRoute></Shell>} />
               <Route path="/sleep" element={<Shell><ProtectedRoute><Sleep /></ProtectedRoute></Shell>} />
               <Route path="/activity" element={<Shell><ProtectedRoute><Activity /></ProtectedRoute></Shell>} />
               <Route path="/insights" element={<Shell><ProtectedRoute><Insights /></ProtectedRoute></Shell>} />

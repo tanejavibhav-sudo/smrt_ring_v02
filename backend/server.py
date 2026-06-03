@@ -655,7 +655,7 @@ async def readings_latest(user_id: str = Depends(get_current_user_id)):
 
 @api.get("/readings/history")
 async def readings_history(
-    metric: Literal["heart_rate", "spo2", "skin_temperature_c", "steps_delta", "calories_delta", "stress", "recovery"] = "heart_rate",
+    metric: Literal["heart_rate", "spo2", "skin_temperature_c", "steps_delta", "calories_delta", "stress", "recovery", "hrv_ms"] = "heart_rate",
     range_: Literal["day", "week", "month"] = "day",
     user_id: str = Depends(get_current_user_id),
 ):

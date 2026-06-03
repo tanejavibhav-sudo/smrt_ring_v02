@@ -141,7 +141,7 @@ export function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 mt-3">
         <MetricCard icon={Flame} label="Calories" value={Math.round(calories)} unit="kcal" to="/activity" testId="metric-calories" />
-        <MetricCard icon={Activity} label="HRV" value={latest?.hrv_ms ?? '—'} unit="ms" sub="Recovery signal" to="/stress" testId="metric-hrv" />
+        <MetricCard icon={Activity} label="HRV" value={latest?.hrv_ms ?? '—'} unit="ms" sub="Recovery signal" to="/hrv" testId="metric-hrv" />
       </div>
       <div className="grid grid-cols-1 gap-3 mt-3">
         <MetricCard icon={Activity} label="Recovery" value={latest?.recovery} unit="/100" sub={`Stress ${latest?.stress ?? '—'} · Calm balance`} to="/stress" testId="metric-recovery" />
