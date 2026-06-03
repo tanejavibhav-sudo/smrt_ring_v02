@@ -5,26 +5,26 @@
   },
   {
     "content": "Frontend: refresh token interceptor + Forgot password screen",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Frontend: Sleep stage timeline + HRV + insights cards + weekly/monthly tabs",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Frontend: Dashboard HRV card; Profile units toggle + HR zones + privacy actions",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Frontend: Firmware screen shows changelog + size",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Native port reference files + GAP_ANALYSIS.md",
-    "status": "pending"
+    "status": "completed"
   },
   {
-    "content": "End-to-end testing (testing_agent_v3)",
-    "status": "pending"
+    "content": "End-to-end testing (testing_agent_v3) for v1.1 additions",
+    "status": "in_progress"
   }
 ]

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Moon, Heart, Activity as ActivityIcon, Wind, Sparkles, AlertTriangle, Info } from 'lucide-react';
+import { Moon, Heart, Activity as ActivityIcon, Wind, Sparkles, AlertTriangle, Info, Sun } from 'lucide-react';
 import { deviceService } from '../lib/deviceService';
 import { GlassCard } from '../components/GlassCard';
 import { PageHeader } from '../components/PageHeader';
@@ -9,12 +9,14 @@ import { ScreenLoader } from '../components/Loader';
 import { formatMinutesAsHM, formatHM } from '../lib/utils';
 
 const STAGE_COLOR = {
-  deep: '#8B6B3D',
-  rem: '#E8CCAB',
-  light: '#C9A36A',
-  awake: 'rgba(248,243,236,0.18)',
+  deep: '#9B7BFF',
+  rem: '#7FE4F0',
+  light: '#CFB6FF',
+  awake: '#B8D8B8',
 };
-const STAGE_LABEL = { deep: 'Deep', rem: 'REM', light: 'Light', awake: 'Awake' };
+const STAGE_LABEL = { deep: 'Deep sleep', rem: 'Rapid eye movement', light: 'Light sleep', awake: 'Wide awake' };
+const STAGE_TOP = { deep: 0.05, light: 0.30, rem: 0.58, awake: 0.86 };
+const STAGE_HEIGHT = { deep: 0.20, light: 0.20, rem: 0.20, awake: 0.10 };
 
 const PERIODS = [
   { key: 'daily', label: 'Daily' },
@@ -34,6 +36,76 @@ function StageRow({ stage, minutes, total }) {
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: STAGE_COLOR[stage] }} />
       </div>
     </div>
+  );
+}
+
+function formatHourMin(minutes) {
+  if (minutes == null) return '0Hour 0Min';
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  return `${h}Hour ${m}Min`;
+}
+
+function SleepHypnogram({ epochs, start, end }) {
+  if (!epochs || epochs.length === 0) return null;
+  const startMs = new Date(start).getTime();
+  const endMs = new Date(end).getTime();
+  const dur = Math.max(1, endMs - startMs);
+  const firstTickMs = new Date(startMs).setMinutes(0, 0, 0);
+  const ticks = [];
+  for (let t = firstTickMs; t <= endMs + 7200000; t += 7200000) {
+    if (t >= startMs - 1800000) ticks.push(t);
+  }
+  const W = 100;
+  const H = 170;
+  return (
+    <div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-4 text-[10px] text-[var(--ivory-dim)]" data-testid="sleep-legend">
+        {Object.entries(STAGE_LABEL).map(([k, label]) => (
+          <span key={k} className="flex items-center gap-1.5">
+            <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: STAGE_COLOR[k] }} />
+            <span>{label}</span>
+          </span>
+        ))}
+      </div>
+      <div className="relative" style={{ height: H + 22 }}>
+        <svg width="100%" height={H} className="absolute inset-x-0 top-0" preserveAspectRatio="none" viewBox={`0 0 ${W} ${H}`}>
+          {[0.25, 0.5, 0.75].map((p, i) => (
+            <line key={i} x1="0" x2={W} y1={p * H} y2={p * H} stroke="rgba(248,243,236,0.06)" strokeWidth="0.5" />
+          ))}
+        </svg>
+        <svg width="100%" height={H} className="absolute inset-x-0 top-0" preserveAspectRatio="none" viewBox={`0 0 ${W} ${H}`} data-testid="sleep-hypnogram">
+          {epochs.map((e, i) => {
+            const left = ((new Date(e.timestamp).getTime() - startMs) / dur) * W;
+            const w = Math.max(0.35, (5 * 60 * 1000 / dur) * W * 0.9);
+            const top = (STAGE_TOP[e.stage] ?? 0.5) * H;
+            const h = (STAGE_HEIGHT[e.stage] ?? 0.15) * H;
+            return (
+              <rect key={i} x={left} y={top} width={w} height={h} fill={STAGE_COLOR[e.stage]} rx={Math.min(0.6, w / 2)} />
+            );
+          })}
+        </svg>
+        <div className="absolute left-0 right-0 flex justify-between text-[9px] text-[var(--ivory-mute)] tracking-wider" style={{ top: H + 6 }}>
+          {ticks.map((t, i) => (
+            <span key={i}>{new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StageStatRow({ stage, minutes }) {
+  return (
+    <GlassCard className="flex items-center justify-between py-3.5" data-testid={`stage-stat-${stage}`}>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: `${STAGE_COLOR[stage]}26`, border: `1px solid ${STAGE_COLOR[stage]}66` }}>
+          <Moon size={16} style={{ color: STAGE_COLOR[stage] }} />
+        </div>
+        <span className="text-sm text-[var(--ivory-dim)]">{STAGE_LABEL[stage]}</span>
+      </div>
+      <span className="font-display gold-text text-lg">{formatHourMin(minutes)}</span>
+    </GlassCard>
   );
 }
 
@@ -116,19 +188,39 @@ function DailyView({ latest, insights }) {
         </div>
       </GlassCard>
 
+      {/* Hypnogram chart */}
       <GlassCard>
-        <StageTimeline epochs={latest.epochs} start={latest.start_time} end={latest.end_time} />
-      </GlassCard>
-
-      <GlassCard>
-        <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Stage breakdown</div>
-        <div className="flex flex-col gap-3">
-          <StageRow stage="deep" minutes={latest.deep_minutes} total={total} />
-          <StageRow stage="rem" minutes={latest.rem_minutes} total={total} />
-          <StageRow stage="light" minutes={latest.light_minutes} total={total} />
-          <StageRow stage="awake" minutes={latest.awake_minutes} total={total} />
+        <SleepHypnogram epochs={latest.epochs} start={latest.start_time} end={latest.end_time} />
+        {/* Start / End sleep pills */}
+        <div className="flex items-center gap-2 mt-4">
+          <div className="flex-1 rounded-full glass border border-[var(--hairline)] flex items-center justify-between px-3.5 py-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'rgba(155,123,255,0.18)', border: '1px solid rgba(155,123,255,0.45)' }}>
+                <Moon size={14} style={{ color: '#9B7BFF' }} />
+              </div>
+              <span className="text-[10px] tracking-[0.18em] uppercase text-[var(--ivory-mute)]">Start sleep</span>
+            </div>
+            <span className="font-display gold-text text-base" data-testid="sleep-start-time">{formatHM(latest.start_time)}</span>
+          </div>
+          <div className="flex-1 rounded-full glass border border-[var(--hairline)] flex items-center justify-between px-3.5 py-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'rgba(232,204,171,0.18)', border: '1px solid rgba(232,204,171,0.45)' }}>
+                <Sun size={14} style={{ color: '#E8CCAB' }} />
+              </div>
+              <span className="text-[10px] tracking-[0.18em] uppercase text-[var(--ivory-mute)]">End sleep</span>
+            </div>
+            <span className="font-display gold-text text-base" data-testid="sleep-end-time">{formatHM(latest.end_time)}</span>
+          </div>
         </div>
       </GlassCard>
+
+      {/* Stage stat rows (matches reference layout) */}
+      <div className="flex flex-col gap-2.5">
+        <StageStatRow stage="deep" minutes={latest.deep_minutes} />
+        <StageStatRow stage="light" minutes={latest.light_minutes} />
+        <StageStatRow stage="rem" minutes={latest.rem_minutes} />
+        <StageStatRow stage="awake" minutes={latest.awake_minutes} />
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <GlassCard className="text-center py-3">
