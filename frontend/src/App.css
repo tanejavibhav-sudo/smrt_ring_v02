@@ -1,0 +1,5 @@
+/* App-level overrides handled in index.css */
+.App {
+  min-height: 100vh;
+  background: #050507;
+}
