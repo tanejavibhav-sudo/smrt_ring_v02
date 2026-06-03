@@ -1,42 +1,18 @@
 [
   {
-    "content": "Phase 1: Backend POC — auth, device pairing (1-per-user), readings generator, scheduler, insights, alerts",
+    "content": "Phase 1: Backend POC + run poc_test.py",
     "status": "completed"
   },
   {
-    "content": "Phase 1: Run combined poc_test.py and fix until all user stories pass",
+    "content": "Phase 2: Full app (backend + frontend) covering all 13 user stories",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Design tokens + mobile shell + branded splash/onboarding",
+    "content": "Phase 3: testing_agent_v3 end-to-end + fix bugs (cross-user device id collision)",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Auth screens (login/register) + JWT integration",
+    "content": "Phase 3: Re-verify POC passes after fix",
     "status": "completed"
-  },
-  {
-    "content": "Phase 2: Pairing flow (scan animation, device list, success state)",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: Dashboard with live metrics + Check Now + alerts banner",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: Detail screens — Heart Rate, SpO2, Sleep, Activity, Stress, Temperature",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: Insights (daily/weekly/monthly), Device settings, Profile, Alerts",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: All 13 user stories covered end-to-end",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 3: End-to-end testing via testing_agent_v3 + bug fixes",
-    "status": "in_progress"
   }
 ]

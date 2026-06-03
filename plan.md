@@ -1,5 +1,53 @@
 # Aurique Connect — Development Plan (mobile-first PWA)
 
+## STATUS: PHASE 1 + 2 + 3 COMPLETE ✓
+
+### Phase 1: POC (combined) — DONE
+- `/app/backend/poc_test.py` covers 30+ checks: auth, scan, pair-with-one-device-lock, check-now, history, insights daily/weekly/monthly, sleep, low-battery alert, disconnect→409 → reconnect, firmware update progress, settings (incl. invalid interval rejection), factory reset, demo login.
+- All checks PASS.
+
+### Phase 2: Full app build — DONE
+Backend (FastAPI + Motor + JWT + circadian data generator + background scheduler) with all endpoints under /api.
+Frontend (React PWA, 480px mobile shell, charcoal+rose-gold luxe aesthetic, bottom tab nav) with 15 screens covering all user stories.
+
+### Phase 3: Testing — DONE
+- testing_agent_v3: 96.5% pass rate (27/29 backend, 100% frontend).
+- Root-cause bug found: cross-user collision because multiple users share same simulated device IDs (e.g. AUR-RINGPRO-1000); device-mutating ops were filtering by `id` only. Fixed all writes to filter by `{id, user_id}`.
+- POC re-run after fix: all checks pass.
+
+## DEMO ACCESS
+- URL: https://aurique-connect.preview.emergentagent.com
+- Demo: demo@aurique.com / Aurique123!
+
+## KEY DESIGN DECISIONS
+- Mobile-first PWA in 480px shell, bottom nav (Home/Insights/Device/Profile).
+- Palette: charcoal #0E0E14, champagne→rose-gold gradients, ivory text, blush accents.
+- Typography: Cormorant Garamond for displays, Inter for body.
+- DeviceService abstraction (`/lib/deviceService.js`) mirrors the surface of a real BLE manager (react-native-ble-plx) — swap-in path for native port.
+
+## CORE FEATURES DELIVERED
+1. Secure pairing & reconnection (JWT auth, one-device-per-user)
+2. Battery level with <10% alert auto-creation
+3. Heart rate, SpO₂, skin temperature, stress, recovery (live + history)
+4. Sleep tracking (deep/light/REM/awake + score + weekly chart)
+5. Steps + calorie estimation (circadian-aware, ~6-10k/day)
+6. Daily/weekly/monthly insights with delta percentages
+7. Manual Check Now
+8. Configurable measurement interval (5/15/30/60 min)
+9. Firmware update with progress
+10. Device settings (notification toggles)
+11. Factory reset / unpair (with confirmation)
+12. Alerts/notifications screen
+13. Profile editing (name, height, weight, step/sleep goals)
+14. Disconnected state UX (banner + reconnect CTA, check-now blocked)
+
+## NEXT (post-MVP, optional)
+- Web push for alerts
+- Real BLE via Web Bluetooth API for desktop Chrome/Android
+- Native port (Expo) using same backend + DeviceService surface
+- More breathing/recovery exercises on Stress screen
+first PWA)
+
 ## 1) Objectives
 - Deliver a **premium mobile-first PWA** for Aurique ring/bracelet connectivity with a **luxury jewellery aesthetic** (charcoal + rose-gold gradients) using provided logo.
 - Implement a **RN-portable DeviceService abstraction** that simulates BLE pairing/reconnect, battery, firmware update, and streaming health readings.

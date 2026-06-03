@@ -149,7 +149,7 @@ async def _drain_battery(device: dict, by_percent: float = 0.5):
     device["battery_level"] = new_level
     device["last_sync_at"] = _now()
     await devices_col.update_one(
-        {"id": device["id"]},
+        {"id": device["id"], "user_id": device["user_id"]},
         {"$set": {"battery_level": new_level, "last_sync_at": device["last_sync_at"]}},
     )
 
@@ -373,24 +373,23 @@ async def unpair_device(user_id: str = Depends(get_current_user_id)):
     device = await devices_col.find_one({"user_id": user_id})
     if not device:
         raise HTTPException(status_code=404, detail="No paired device to unpair")
-    await devices_col.delete_one({"id": device["id"]})
-    # Optionally keep readings/sleep history; for true reset clean them too
+    await devices_col.delete_one({"id": device["id"], "user_id": user_id})
     await readings_col.delete_many({"user_id": user_id})
     await sleep_col.delete_many({"user_id": user_id})
-    await firmware_col.delete_many({"device_id": device["id"]})
+    await firmware_col.delete_many({"device_id": device["id"], "user_id": user_id})
     return {"success": True, "message": "Device unpaired"}
 
 
-@api.post("/device/reconnect", response_model=PairedDevice)
+@api.post("/device/reconnect")
 async def reconnect(user_id: str = Depends(get_current_user_id)):
     device = await devices_col.find_one({"user_id": user_id})
     if not device:
         raise HTTPException(status_code=404, detail="No paired device")
     await devices_col.update_one(
-        {"id": device["id"]},
+        {"id": device["id"], "user_id": user_id},
         {"$set": {"connected": True, "signal_strength": random.randint(-65, -45), "last_sync_at": _now()}},
     )
-    device = await devices_col.find_one({"id": device["id"]}, {"_id": 0})
+    device = await devices_col.find_one({"user_id": user_id}, {"_id": 0})
     return device
 
 
@@ -400,16 +399,16 @@ async def disconnect(user_id: str = Depends(get_current_user_id)):
     device = await devices_col.find_one({"user_id": user_id})
     if not device:
         raise HTTPException(status_code=404, detail="No paired device")
-    await devices_col.update_one({"id": device["id"]}, {"$set": {"connected": False}})
+    await devices_col.update_one({"id": device["id"], "user_id": user_id}, {"$set": {"connected": False}})
     await _create_alert(
         user_id, "disconnected", "warning",
         "Device disconnected",
         f"We lost connection to {device['name']}. Tap reconnect when you're back in range.",
     )
-    return {"success": True}
+    return {"success": True, "connected": False}
 
 
-@api.get("/device/me", response_model=Optional[PairedDevice])
+@api.get("/device/me")
 async def get_my_device(user_id: str = Depends(get_current_user_id)):
     device = await devices_col.find_one({"user_id": user_id}, {"_id": 0})
     return device
@@ -456,8 +455,8 @@ async def update_settings(body: SettingsUpdate, user_id: str = Depends(get_curre
     # Validate measurement interval
     if settings["measurement_interval_minutes"] not in (5, 15, 30, 60):
         raise HTTPException(status_code=400, detail="Interval must be 5, 15, 30, or 60 minutes")
-    await devices_col.update_one({"id": device["id"]}, {"$set": {"settings": settings}})
-    device = await devices_col.find_one({"id": device["id"]}, {"_id": 0})
+    await devices_col.update_one({"id": device["id"], "user_id": user_id}, {"$set": {"settings": settings}})
+    device = await devices_col.find_one({"user_id": user_id}, {"_id": 0})
     return device
 
 
@@ -478,7 +477,7 @@ async def firmware_update(user_id: str = Depends(get_current_user_id)):
         "target_version": device["latest_firmware"],
     }
     await firmware_col.update_one(
-        {"device_id": device["id"]},
+        {"device_id": device["id"], "user_id": user_id},
         {"$set": state},
         upsert=True,
     )
@@ -492,15 +491,15 @@ async def _simulate_firmware_progress(device_id: str, user_id: str, target_versi
         for p in [10, 25, 45, 65, 85, 100]:
             await asyncio.sleep(2.5)
             await firmware_col.update_one(
-                {"device_id": device_id},
+                {"device_id": device_id, "user_id": user_id},
                 {"$set": {"progress": p}},
             )
         await firmware_col.update_one(
-            {"device_id": device_id},
+            {"device_id": device_id, "user_id": user_id},
             {"$set": {"in_progress": False, "progress": 100, "completed_at": _now()}},
         )
         await devices_col.update_one(
-            {"id": device_id},
+            {"id": device_id, "user_id": user_id},
             {"$set": {"firmware_version": target_version}},
         )
         await _create_alert(
@@ -526,11 +525,11 @@ async def factory_reset(user_id: str = Depends(get_current_user_id)):
     device = await devices_col.find_one({"user_id": user_id})
     if not device:
         raise HTTPException(status_code=404, detail="No paired device")
-    await devices_col.delete_one({"id": device["id"]})
+    await devices_col.delete_one({"id": device["id"], "user_id": user_id})
     await readings_col.delete_many({"user_id": user_id})
     await sleep_col.delete_many({"user_id": user_id})
     await alerts_col.delete_many({"user_id": user_id})
-    await firmware_col.delete_many({"device_id": device["id"]})
+    await firmware_col.delete_many({"device_id": device["id"], "user_id": user_id})
     return {"success": True, "message": "Device reset to factory defaults"}
 
 
@@ -737,7 +736,7 @@ async def dev_set_battery(body: BatteryOverride, user_id: str = Depends(get_curr
     device = await devices_col.find_one({"user_id": user_id})
     if not device:
         raise HTTPException(status_code=404, detail="No paired device")
-    await devices_col.update_one({"id": device["id"]}, {"$set": {"battery_level": body.level}})
+    await devices_col.update_one({"id": device["id"], "user_id": user_id}, {"$set": {"battery_level": body.level}})
     device["battery_level"] = body.level
     await _maybe_alert_low_battery(user_id, device)
     return {"battery_level": body.level}
