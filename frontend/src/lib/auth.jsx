@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const r = await api.post('/auth/login', { email, password });
     localStorage.setItem('aurique_token', r.data.access_token);
+    if (r.data.refresh_token) localStorage.setItem('aurique_refresh', r.data.refresh_token);
     setUser(r.data.user);
     return r.data.user;
   };
@@ -33,13 +34,25 @@ export function AuthProvider({ children }) {
   const register = async (email, password, name) => {
     const r = await api.post('/auth/register', { email, password, name });
     localStorage.setItem('aurique_token', r.data.access_token);
+    if (r.data.refresh_token) localStorage.setItem('aurique_refresh', r.data.refresh_token);
     setUser(r.data.user);
     return r.data.user;
   };
 
   const logout = () => {
     localStorage.removeItem('aurique_token');
+    localStorage.removeItem('aurique_refresh');
     setUser(null);
+  };
+
+  const forgotPassword = async (email) => {
+    const r = await api.post('/auth/forgot-password', { email });
+    return r.data;
+  };
+
+  const resetPassword = async (token, new_password) => {
+    const r = await api.post('/auth/reset-password', { token, new_password });
+    return r.data;
   };
 
   const updateProfile = async (data) => {
@@ -49,7 +62,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthCtx.Provider value={{ user, loading, login, register, logout, refresh, updateProfile }}>
+    <AuthCtx.Provider value={{ user, loading, login, register, logout, refresh, updateProfile, forgotPassword, resetPassword }}>
       {children}
     </AuthCtx.Provider>
   );

@@ -1,0 +1,53 @@
+{
+  "summary": "Completed comprehensive testing of Aurique v1.1 features. All backend APIs and frontend UI components for v1.1 additions are working correctly. Regression testing confirms all v1.0 features remain functional.",
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "BACKEND: Refresh token rotation (login returns refresh_token, /api/auth/refresh rotates tokens, old token revoked)",
+    "BACKEND: Forgot password flow (/api/auth/forgot-password returns demo_token, non-existent email returns 200 for no enumeration)",
+    "BACKEND: Reset password (/api/auth/reset-password succeeds with valid token, used token returns 400)",
+    "BACKEND: HRV in readings (/api/device/check-now returns hrv_ms in 12-120 range)",
+    "BACKEND: Enhanced sleep fields (/api/sleep/latest has epochs >30, respiratory_rate, avg_hrv_ms, interruptions)",
+    "BACKEND: Sleep insights (/api/sleep/insights returns insights array with type/title/body)",
+    "BACKEND: Sleep reports weekly (/api/sleep/report/weekly has best_night, worst_night, avg_score, avg_total_minutes, insights)",
+    "BACKEND: Sleep reports monthly (/api/sleep/report/monthly has best_night, worst_night, avg_score, avg_total_minutes, insights)",
+    "BACKEND: Firmware metadata (/api/device/firmware-info returns current_version, latest_version, update_required, changelog, size_bytes, download_url)",
+    "BACKEND: Profile preferences (/api/profile accepts units metric/imperial, hr_zone_rest, hr_zone_max)",
+    "BACKEND: Privacy export (/api/privacy/export returns user, device, readings, sleep_sessions, alerts, readings_count)",
+    "BACKEND: Privacy delete protection (DELETE /api/privacy/data returns 403 for demo@aurique.com)",
+    "BACKEND: Account deletion (DELETE /api/privacy/data succeeds for non-demo users)",
+    "FRONTEND: Login page has 'Forgot password?' link with data-testid=forgot-password-link",
+    "FRONTEND: Forgot password flow navigates to /auth/forgot-password, accepts email, displays reset form with token and new password fields",
+    "FRONTEND: Dashboard shows HRV card with data-testid=metric-hrv displaying ms unit",
+    "FRONTEND: Sleep screen has Daily/Weekly/Monthly tabs with data-testid=sleep-period-{daily,weekly,monthly}",
+    "FRONTEND: Daily sleep view shows stage timeline, Avg HRV card, Resp rate card, Interruptions card, Insights section",
+    "FRONTEND: Weekly sleep view shows Best night and Worst night cards, Nightly trend chart, Insights",
+    "FRONTEND: Monthly sleep view shows Best night and Worst night cards, Insights",
+    "FRONTEND: Profile screen has Units toggle (Metric/Imperial) with data-testid=units-{metric,imperial}",
+    "FRONTEND: Profile screen has Heart Rate Zones section with data-testid=hr-zone-rest and hr-zone-max",
+    "FRONTEND: Profile screen has Privacy section with Export my data button (data-testid=export-data-btn) and Delete my account button (data-testid=delete-account-btn)",
+    "FRONTEND: Device screen shows Firmware section with changelog toggle (data-testid=changelog-toggle) that expands multi-line changelog",
+    "REGRESSION: All v1.0 features working (pair, check-now, insights, alerts, low battery, disconnect, reconnect, firmware update, factory reset, profile basic fields)"
+  ],
+  "test_report_links": [
+    "/app/backend/backend_test.py",
+    "/app/backend/poc_test.py"
+  ],
+  "success_percentage": {
+    "backend": "100% (46/46 tests passed)",
+    "frontend": "100% (all v1.1 UI features verified)"
+  },
+  "updated_files": [
+    "/app/backend/backend_test.py"
+  ],
+  "action_item_for_main_agent": "",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_test_itself": false
+}

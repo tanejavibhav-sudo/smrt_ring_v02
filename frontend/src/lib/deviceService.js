@@ -81,6 +81,14 @@ export const deviceService = {
     const { data } = await api.get('/sleep/history', { params: { days } });
     return data;
   },
+  async sleepInsights() {
+    const { data } = await api.get('/sleep/insights');
+    return data;
+  },
+  async sleepReport(period = 'weekly') {
+    const { data } = await api.get(`/sleep/report/${period}`);
+    return data;
+  },
 
   // Alerts
   async alerts() {
@@ -103,6 +111,20 @@ export const deviceService = {
   },
   async firmwareStatus() {
     const { data } = await api.get('/device/firmware-status');
+    return data;
+  },
+  async firmwareInfo() {
+    const { data } = await api.get('/device/firmware-info');
+    return data;
+  },
+
+  // Privacy
+  async exportData() {
+    const { data } = await api.post('/privacy/export');
+    return data;
+  },
+  async deleteAccount() {
+    const { data } = await api.delete('/privacy/data');
     return data;
   },
 

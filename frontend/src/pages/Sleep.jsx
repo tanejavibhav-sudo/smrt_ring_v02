@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Moon } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Moon, Heart, Activity as ActivityIcon, Wind, Sparkles, AlertTriangle, Info } from 'lucide-react';
 import { deviceService } from '../lib/deviceService';
 import { GlassCard } from '../components/GlassCard';
 import { PageHeader } from '../components/PageHeader';
@@ -8,124 +8,292 @@ import { RingProgress } from '../components/RingProgress';
 import { ScreenLoader } from '../components/Loader';
 import { formatMinutesAsHM, formatHM } from '../lib/utils';
 
-const STAGE_COLORS = {
+const STAGE_COLOR = {
   deep: '#8B6B3D',
   rem: '#E8CCAB',
   light: '#C9A36A',
-  awake: '#5C4528',
+  awake: 'rgba(248,243,236,0.18)',
 };
-const STAGE_LABELS = { deep: 'Deep', rem: 'REM', light: 'Light', awake: 'Awake' };
+const STAGE_LABEL = { deep: 'Deep', rem: 'REM', light: 'Light', awake: 'Awake' };
+
+const PERIODS = [
+  { key: 'daily', label: 'Daily' },
+  { key: 'weekly', label: 'Weekly' },
+  { key: 'monthly', label: 'Monthly' },
+];
 
 function StageRow({ stage, minutes, total }) {
   const pct = total ? (minutes / total) * 100 : 0;
   return (
     <div>
       <div className="flex items-center justify-between text-sm">
-        <span className="text-[var(--ivory-dim)] text-xs tracking-wide">{STAGE_LABELS[stage]}</span>
+        <span className="text-[var(--ivory-dim)] text-xs tracking-wide">{STAGE_LABEL[stage]}</span>
         <span className="text-[var(--ivory)] text-xs">{formatMinutesAsHM(minutes)}</span>
       </div>
       <div className="h-1.5 mt-1.5 rounded-full bg-[rgba(248,243,236,0.06)] overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: STAGE_COLORS[stage] }} />
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: STAGE_COLOR[stage] }} />
       </div>
     </div>
   );
 }
 
+function StageTimeline({ epochs, start, end }) {
+  if (!epochs || epochs.length === 0) return null;
+  const startMs = new Date(start).getTime();
+  const endMs = new Date(end).getTime();
+  const dur = Math.max(1, endMs - startMs);
+  return (
+    <div>
+      <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-2">Stage timeline</div>
+      <div className="relative h-10 rounded-lg overflow-hidden glass">
+        {epochs.map((e, i) => {
+          const left = ((new Date(e.timestamp).getTime() - startMs) / dur) * 100;
+          const width = (5 * 60 * 1000 / dur) * 100;
+          return (
+            <div
+              key={i}
+              className="absolute top-0 bottom-0"
+              style={{ left: `${left}%`, width: `${Math.max(0.4, width)}%`, background: STAGE_COLOR[e.stage] }}
+              title={`${STAGE_LABEL[e.stage]} \u00b7 ${formatHM(e.timestamp)}`}
+            />
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-[9px] text-[var(--ivory-mute)] mt-1">
+        <span>{formatHM(start)}</span>
+        <span>{formatHM(end)}</span>
+      </div>
+      <div className="flex flex-wrap gap-3 mt-3 text-[10px] text-[var(--ivory-mute)]">
+        {Object.entries(STAGE_LABEL).map(([k, label]) => (
+          <span key={k} className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: STAGE_COLOR[k] }} />
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InsightCard({ insight, idx }) {
+  const Icon = insight.type === 'positive' ? Sparkles : insight.type === 'warning' ? AlertTriangle : Info;
+  const color = insight.type === 'positive' ? 'text-[var(--gold-300)]' : insight.type === 'warning' ? 'text-[var(--rose)]' : 'text-[var(--ivory-dim)]';
+  return (
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }} data-testid={`insight-${insight.type}`}>
+      <GlassCard className="flex items-start gap-3">
+        <div className="w-9 h-9 rounded-full gold-fill-soft border border-[var(--hairline)] flex items-center justify-center shrink-0">
+          <Icon size={16} className={color} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[var(--ivory)] text-sm font-medium">{insight.title}</div>
+          <div className="text-[var(--ivory-dim)] text-xs mt-1 leading-relaxed">{insight.body}</div>
+        </div>
+      </GlassCard>
+    </motion.div>
+  );
+}
+
+function DailyView({ latest, insights }) {
+  if (!latest) {
+    return (
+      <GlassCard className="text-center">
+        <Moon size={32} className="mx-auto text-[var(--gold-300)]" />
+        <div className="mt-3 text-[var(--ivory-dim)]">No sleep data yet. Wear your Aurique to bed tonight.</div>
+      </GlassCard>
+    );
+  }
+  const total = latest.total_minutes;
+  return (
+    <div className="flex flex-col gap-4">
+      <GlassCard className="flex items-center gap-5">
+        <RingProgress value={latest.sleep_score} size={110} stroke={7} label="Score" suffix="" />
+        <div className="flex-1">
+          <div className="text-[10px] tracking-[0.22em] uppercase text-[var(--ivory-mute)]">Total sleep</div>
+          <div className="font-display gold-text text-3xl font-light mt-1">{formatMinutesAsHM(total)}</div>
+          <div className="text-xs text-[var(--ivory-mute)] mt-1">
+            {formatHM(latest.start_time)} → {formatHM(latest.end_time)}
+          </div>
+        </div>
+      </GlassCard>
+
+      <GlassCard>
+        <StageTimeline epochs={latest.epochs} start={latest.start_time} end={latest.end_time} />
+      </GlassCard>
+
+      <GlassCard>
+        <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Stage breakdown</div>
+        <div className="flex flex-col gap-3">
+          <StageRow stage="deep" minutes={latest.deep_minutes} total={total} />
+          <StageRow stage="rem" minutes={latest.rem_minutes} total={total} />
+          <StageRow stage="light" minutes={latest.light_minutes} total={total} />
+          <StageRow stage="awake" minutes={latest.awake_minutes} total={total} />
+        </div>
+      </GlassCard>
+
+      <div className="grid grid-cols-2 gap-3">
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] flex items-center justify-center gap-1"><Heart size={10} /> Avg HR</div>
+          <div className="font-display gold-text text-2xl mt-1">{latest.avg_heart_rate}</div>
+          <div className="text-[10px] text-[var(--ivory-mute)]">bpm</div>
+        </GlassCard>
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] flex items-center justify-center gap-1"><ActivityIcon size={10} /> Avg HRV</div>
+          <div className="font-display gold-text text-2xl mt-1">{latest.avg_hrv_ms}</div>
+          <div className="text-[10px] text-[var(--ivory-mute)]">ms</div>
+        </GlassCard>
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] flex items-center justify-center gap-1"><Wind size={10} /> Resp rate</div>
+          <div className="font-display gold-text text-2xl mt-1">{latest.respiratory_rate?.toFixed(1)}</div>
+          <div className="text-[10px] text-[var(--ivory-mute)]">br/min</div>
+        </GlassCard>
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Interruptions</div>
+          <div className="font-display gold-text text-2xl mt-1">{latest.interruptions ?? 0}</div>
+          <div className="text-[10px] text-[var(--ivory-mute)]">wake-ups</div>
+        </GlassCard>
+      </div>
+
+      {insights.length > 0 && (
+        <div>
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3 mt-2">Insights</div>
+          <div className="flex flex-col gap-2">
+            {insights.map((ins, i) => <InsightCard key={i} insight={ins} idx={i} />)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportView({ report }) {
+  if (!report || report.sessions?.length === 0) {
+    return <GlassCard className="text-center"><Moon size={28} className="mx-auto text-[var(--gold-300)]" /><div className="mt-3 text-[var(--ivory-dim)]">Not enough data yet.</div></GlassCard>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <GlassCard className="flex items-center gap-5">
+        <RingProgress value={report.avg_score} size={110} stroke={7} label="Avg Score" suffix="" />
+        <div className="flex-1">
+          <div className="text-[10px] tracking-[0.22em] uppercase text-[var(--ivory-mute)]">Avg duration</div>
+          <div className="font-display gold-text text-3xl font-light mt-1">{formatMinutesAsHM(report.avg_total_minutes)}</div>
+          <div className="text-xs text-[var(--ivory-mute)] mt-1">across {report.sessions.length} nights</div>
+        </div>
+      </GlassCard>
+
+      <div className="grid grid-cols-3 gap-3">
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg Deep</div>
+          <div className="font-display gold-text text-2xl mt-1">{formatMinutesAsHM(report.avg_deep_minutes)}</div>
+        </GlassCard>
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg REM</div>
+          <div className="font-display gold-text text-2xl mt-1">{formatMinutesAsHM(report.avg_rem_minutes)}</div>
+        </GlassCard>
+        <GlassCard className="text-center py-3">
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg HRV</div>
+          <div className="font-display gold-text text-2xl mt-1">{report.avg_hrv_ms}<span className="text-xs text-[var(--ivory-mute)]"> ms</span></div>
+        </GlassCard>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {report.best_night && (
+          <GlassCard>
+            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--gold-300)]">Best night</div>
+            <div className="font-display gold-text text-3xl mt-1">{report.best_night.sleep_score}</div>
+            <div className="text-[11px] text-[var(--ivory-mute)] mt-1">{new Date(report.best_night.start_time).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+            <div className="text-[11px] text-[var(--ivory-mute)]">{formatMinutesAsHM(report.best_night.total_minutes)}</div>
+          </GlassCard>
+        )}
+        {report.worst_night && (
+          <GlassCard>
+            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--rose)]">Worst night</div>
+            <div className="font-display gold-text text-3xl mt-1">{report.worst_night.sleep_score}</div>
+            <div className="text-[11px] text-[var(--ivory-mute)] mt-1">{new Date(report.worst_night.start_time).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+            <div className="text-[11px] text-[var(--ivory-mute)]">{formatMinutesAsHM(report.worst_night.total_minutes)}</div>
+          </GlassCard>
+        )}
+      </div>
+
+      <GlassCard>
+        <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Nightly trend</div>
+        <div className="flex items-end gap-1.5 h-28">
+          {[...report.sessions].reverse().map((s, i) => {
+            const pct = Math.min(100, (s.total_minutes / 600) * 100);
+            return (
+              <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                <div className="text-[9px] text-[var(--ivory-mute)]">{s.sleep_score}</div>
+                <div className="w-full rounded-t-md" style={{ height: `${pct}%`, background: 'linear-gradient(180deg, rgba(232,204,171,0.45), rgba(184,138,82,0.15))', border: '1px solid rgba(201,163,106,0.25)' }} />
+                <div className="text-[9px] text-[var(--ivory-mute)]">{new Date(s.start_time).toLocaleDateString('en', { weekday: 'narrow' })}</div>
+              </div>
+            );
+          })}
+        </div>
+      </GlassCard>
+
+      {report.insights?.length > 0 && (
+        <div>
+          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Insights</div>
+          <div className="flex flex-col gap-2">
+            {report.insights.map((ins, i) => <InsightCard key={i} insight={ins} idx={i} />)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Sleep() {
+  const [period, setPeriod] = useState('daily');
   const [latest, setLatest] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [insights, setInsights] = useState([]);
+  const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
+      setLoading(true);
       try {
-        const [lt, hist] = await Promise.allSettled([deviceService.sleepLatest(), deviceService.sleepHistory(7)]);
-        if (lt.status === 'fulfilled') setLatest(lt.value);
-        if (hist.status === 'fulfilled') setHistory(hist.value.sessions || []);
-      } finally { setLoading(false); }
+        if (period === 'daily') {
+          const [lt, ins] = await Promise.allSettled([deviceService.sleepLatest(), deviceService.sleepInsights()]);
+          if (mounted) {
+            setLatest(lt.status === 'fulfilled' ? lt.value : null);
+            setInsights(ins.status === 'fulfilled' ? ins.value.insights || [] : []);
+          }
+        } else {
+          const r = await deviceService.sleepReport(period);
+          if (mounted) setReport(r);
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
     })();
-  }, []);
-
-  if (loading) return <ScreenLoader />;
-
-  if (!latest) {
-    return (
-      <>
-        <PageHeader title="Sleep" />
-        <div className="px-5">
-          <GlassCard className="text-center">
-            <Moon size={32} className="mx-auto text-[var(--gold-300)]" />
-            <div className="mt-3 text-[var(--ivory-dim)]">No sleep data yet. Wear your Aurique to bed tonight.</div>
-          </GlassCard>
-        </div>
-      </>
-    );
-  }
-
-  const total = latest.total_minutes;
-  const weeklyAvg = history.length ? Math.round(history.reduce((a, s) => a + s.total_minutes, 0) / history.length) : null;
+    return () => { mounted = false; };
+  }, [period]);
 
   return (
     <>
-      <PageHeader title="Sleep" subtitle="Last night" />
+      <PageHeader title="Sleep" subtitle={PERIODS.find(p => p.key === period)?.label} />
       <div className="px-5 pb-6">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <GlassCard className="flex items-center gap-5">
-            <RingProgress value={latest.sleep_score} size={110} stroke={7} label="Score" sub={null} suffix="" />
-            <div className="flex-1">
-              <div className="text-[10px] tracking-[0.22em] uppercase text-[var(--ivory-mute)]">Total sleep</div>
-              <div className="font-display gold-text text-3xl font-light mt-1">{formatMinutesAsHM(total)}</div>
-              <div className="text-xs text-[var(--ivory-mute)] mt-1">
-                {formatHM(latest.start_time)} → {formatHM(latest.end_time)}
-              </div>
-            </div>
-          </GlassCard>
-        </motion.div>
-
-        <GlassCard className="mt-4">
-          <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Stage breakdown</div>
-          <div className="flex flex-col gap-3">
-            <StageRow stage="deep" minutes={latest.deep_minutes} total={total} />
-            <StageRow stage="rem" minutes={latest.rem_minutes} total={total} />
-            <StageRow stage="light" minutes={latest.light_minutes} total={total} />
-            <StageRow stage="awake" minutes={latest.awake_minutes} total={total} />
-          </div>
-        </GlassCard>
-
-        <div className="grid grid-cols-3 gap-3 mt-4">
-          <GlassCard className="text-center py-3">
-            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg HR</div>
-            <div className="font-display gold-text text-2xl mt-1">{latest.avg_heart_rate}</div>
-            <div className="text-[10px] text-[var(--ivory-mute)]">bpm</div>
-          </GlassCard>
-          <GlassCard className="text-center py-3">
-            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg SpO₂</div>
-            <div className="font-display gold-text text-2xl mt-1">{latest.avg_spo2}%</div>
-          </GlassCard>
-          <GlassCard className="text-center py-3">
-            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Avg Temp</div>
-            <div className="font-display gold-text text-2xl mt-1">{latest.avg_temp_c.toFixed(1)}</div>
-            <div className="text-[10px] text-[var(--ivory-mute)]">°C</div>
-          </GlassCard>
+        <div className="flex justify-center gap-1 mb-4">
+          {PERIODS.map((p) => (
+            <button
+              key={p.key}
+              data-testid={`sleep-period-${p.key}`}
+              onClick={() => setPeriod(p.key)}
+              className={`px-4 py-1.5 rounded-full text-[11px] tracking-[0.22em] uppercase transition-all ${period === p.key ? 'gold-fill text-[#1A1208] font-medium' : 'glass text-[var(--ivory-mute)]'}`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
-
-        <GlassCard className="mt-4">
-          <div className="flex items-center justify-between">
-            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">7-day average</div>
-            <div className="font-display gold-text text-xl">{weeklyAvg ? formatMinutesAsHM(weeklyAvg) : '\u2014'}</div>
-          </div>
-          <div className="flex items-end gap-1.5 mt-4 h-24">
-            {history.slice().reverse().map((s, i) => {
-              const pct = Math.min(100, (s.total_minutes / 600) * 100);
-              return (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full rounded-t-md gold-fill-soft border border-[var(--hairline-strong)]" style={{ height: `${pct}%`, background: 'linear-gradient(180deg, rgba(232,204,171,0.4), rgba(184,138,82,0.15))' }} />
-                  <div className="text-[9px] text-[var(--ivory-mute)]">{new Date(s.start_time).toLocaleDateString('en', { weekday: 'narrow' })}</div>
-                </div>
-              );
-            })}
-          </div>
-        </GlassCard>
+        {loading ? <ScreenLoader /> : (
+          <AnimatePresence mode="wait">
+            <motion.div key={period} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+              {period === 'daily' ? <DailyView latest={latest} insights={insights} /> : <ReportView report={report} />}
+            </motion.div>
+          </AnimatePresence>
+        )}
       </div>
     </>
   );

@@ -1,18 +1,30 @@
 [
   {
-    "content": "Phase 1: Backend POC + run poc_test.py",
+    "content": "Backend: HRV + sleep epochs + Aurique scoring + insights + reports + refresh + forgot/reset + privacy + firmware metadata + user prefs",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Full app (backend + frontend) covering all 13 user stories",
-    "status": "completed"
+    "content": "Frontend: refresh token interceptor + Forgot password screen",
+    "status": "in_progress"
   },
   {
-    "content": "Phase 3: testing_agent_v3 end-to-end + fix bugs (cross-user device id collision)",
-    "status": "completed"
+    "content": "Frontend: Sleep stage timeline + HRV + insights cards + weekly/monthly tabs",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Re-verify POC passes after fix",
-    "status": "completed"
+    "content": "Frontend: Dashboard HRV card; Profile units toggle + HR zones + privacy actions",
+    "status": "pending"
+  },
+  {
+    "content": "Frontend: Firmware screen shows changelog + size",
+    "status": "pending"
+  },
+  {
+    "content": "Native port reference files + GAP_ANALYSIS.md",
+    "status": "pending"
+  },
+  {
+    "content": "End-to-end testing (testing_agent_v3)",
+    "status": "pending"
   }
 ]

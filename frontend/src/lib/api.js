@@ -14,11 +14,36 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// ── Refresh-token interceptor: silently rotate access token on 401 ────
+let refreshInFlight = null;
+async function _doRefresh() {
+  const refresh = localStorage.getItem('aurique_refresh');
+  if (!refresh) return null;
+  try {
+    const resp = await axios.post(`${API_BASE}/auth/refresh`, { refresh_token: refresh });
+    localStorage.setItem('aurique_token', resp.data.access_token);
+    if (resp.data.refresh_token) localStorage.setItem('aurique_refresh', resp.data.refresh_token);
+    return resp.data.access_token;
+  } catch {
+    localStorage.removeItem('aurique_token');
+    localStorage.removeItem('aurique_refresh');
+    return null;
+  }
+}
+
 api.interceptors.response.use(
   (r) => r,
-  (err) => {
-    if (err?.response?.status === 401) {
-      localStorage.removeItem('aurique_token');
+  async (err) => {
+    const original = err?.config;
+    if (err?.response?.status === 401 && original && !original._retried) {
+      original._retried = true;
+      refreshInFlight = refreshInFlight || _doRefresh();
+      const newToken = await refreshInFlight;
+      refreshInFlight = null;
+      if (newToken) {
+        original.headers.Authorization = `Bearer ${newToken}`;
+        return api.request(original);
+      }
       if (!window.location.pathname.startsWith('/auth') && window.location.pathname !== '/welcome') {
         window.location.href = '/auth/login';
       }

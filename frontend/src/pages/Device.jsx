@@ -15,15 +15,21 @@ export function Device() {
   const navigate = useNavigate();
   const [device, setDevice] = useState(null);
   const [fw, setFw] = useState({ in_progress: false, progress: 0 });
+  const [fwInfo, setFwInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   const refresh = useCallback(async () => {
     const d = await deviceService.getDevice();
     setDevice(d);
     if (d) {
-      const status = await deviceService.firmwareStatus();
-      setFw(status);
+      const [status, info] = await Promise.allSettled([
+        deviceService.firmwareStatus(),
+        deviceService.firmwareInfo(),
+      ]);
+      if (status.status === 'fulfilled') setFw(status.value);
+      if (info.status === 'fulfilled') setFwInfo(info.value);
     }
     setLoading(false);
   }, []);
@@ -118,6 +124,9 @@ export function Device() {
             <div>
               <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Firmware</div>
               <div className="text-[var(--ivory)] mt-1">v{device.firmware_version}{updateAvailable && <span className="text-[var(--gold-300)] text-xs ml-2">→ v{device.latest_firmware} available</span>}</div>
+              {fwInfo && updateAvailable && (
+                <div className="text-[11px] text-[var(--ivory-mute)] mt-1">{(fwInfo.size_bytes / 1024 / 1024).toFixed(2)} MB download</div>
+              )}
             </div>
             {!fw.in_progress && updateAvailable && (
               <button data-testid="firmware-update-btn" className="btn-ghost py-2 px-4 text-xs flex items-center gap-2" onClick={startUpdate}>
@@ -125,6 +134,18 @@ export function Device() {
               </button>
             )}
           </div>
+          {fwInfo && updateAvailable && (
+            <>
+              <button data-testid="changelog-toggle" onClick={() => setShowChangelog(!showChangelog)} className="text-[11px] text-[var(--gold-300)] mt-2 tracking-wider">
+                {showChangelog ? 'Hide changelog' : "What's new?"}
+              </button>
+              {showChangelog && (
+                <div className="mt-2 p-3 rounded-lg bg-[rgba(248,243,236,0.03)] border border-[var(--hairline)] text-[11px] text-[var(--ivory-dim)] whitespace-pre-line leading-relaxed">
+                  {fwInfo.changelog}
+                </div>
+              )}
+            </>
+          )}
           {fw.in_progress && (
             <div className="mt-3">
               <div className="flex items-center justify-between text-[11px] text-[var(--ivory-mute)]">

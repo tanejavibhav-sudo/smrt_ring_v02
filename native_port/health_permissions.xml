@@ -1,0 +1,31 @@
+<!--
+  Aurique React Native Port — health_permissions.xml (REFERENCE)
+  Place at: android/app/src/main/res/xml/health_permissions.xml in the RN project.
+  Required for Google Play health data declaration review.
+
+  AndroidManifest.xml usage:
+    <activity android:name="...">
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+      <meta-data android:name="health_permissions" android:resource="@xml/health_permissions" />
+    </activity>
+
+  Also add <uses-permission> entries for:
+    READ/WRITE: HEART_RATE, OXYGEN_SATURATION, STEPS, SLEEP, HEART_RATE_VARIABILITY, BODY_TEMPERATURE
+    + BLUETOOTH_SCAN, BLUETOOTH_CONNECT
+-->
+<health-permissions>
+  <permission android:name="android.permission.health.READ_HEART_RATE" />
+  <permission android:name="android.permission.health.WRITE_HEART_RATE" />
+  <permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+  <permission android:name="android.permission.health.WRITE_OXYGEN_SATURATION" />
+  <permission android:name="android.permission.health.READ_STEPS" />
+  <permission android:name="android.permission.health.WRITE_STEPS" />
+  <permission android:name="android.permission.health.READ_SLEEP" />
+  <permission android:name="android.permission.health.WRITE_SLEEP" />
+  <permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+  <permission android:name="android.permission.health.WRITE_HEART_RATE_VARIABILITY" />
+  <permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
+  <permission android:name="android.permission.health.WRITE_BODY_TEMPERATURE" />
+</health-permissions>

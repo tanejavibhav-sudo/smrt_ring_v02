@@ -141,6 +141,67 @@ def main():
     # Login flow with seeded demo
     r = requests.post(f"{BASE}/auth/login", json={"email": "demo@aurique.com", "password": "Aurique123!"})
     _check(r.status_code == 200, f"demo login -> {r.status_code} {r.text[:200]}")
+    demo_data = r.json()
+    _check("refresh_token" in demo_data and len(demo_data["refresh_token"]) > 10, "login returns refresh_token")
+
+    # Refresh token rotation
+    r = requests.post(f"{BASE}/auth/refresh", json={"refresh_token": demo_data["refresh_token"]})
+    _check(r.status_code == 200 and "access_token" in r.json(), "refresh token rotates")
+
+    # Forgot + reset password (use POC user)
+    r = requests.post(f"{BASE}/auth/forgot-password", json={"email": EMAIL})
+    _check(r.status_code == 200, "forgot-password ok")
+    reset_token = r.json().get("demo_token")
+    _check(reset_token is not None, "forgot-password returns demo_token")
+    r = requests.post(f"{BASE}/auth/reset-password", json={"token": reset_token, "new_password": "NewPass456!"})
+    _check(r.status_code == 200, f"reset-password -> {r.status_code}")
+    # Old password should now fail; new should succeed
+    r = requests.post(f"{BASE}/auth/login", json={"email": EMAIL, "password": "NewPass456!"})
+    _check(r.status_code == 200, "login with new password")
+    H = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    # Repair so sleep endpoints have data
+    devices = requests.get(f"{BASE}/device/scan", headers=H).json()
+    requests.post(f"{BASE}/device/pair", headers=H, json={"device_id": devices[0]["id"]})
+
+    # New endpoints: sleep insights, weekly/monthly reports
+    r = requests.get(f"{BASE}/sleep/insights", headers=H)
+    _check(r.status_code == 200 and len(r.json()["insights"]) >= 1, f"sleep insights -> {len(r.json().get('insights', []))} cards")
+
+    for p in ("weekly", "monthly"):
+        r = requests.get(f"{BASE}/sleep/report/{p}", headers=H)
+        _check(r.status_code == 200, f"sleep report {p}")
+        data = r.json()
+        _check("best_night" in data and "worst_night" in data, f"report {p} has best/worst")
+
+    # New endpoint: firmware info
+    r = requests.get(f"{BASE}/device/firmware-info", headers=H)
+    _check(r.status_code == 200 and "changelog" in r.json() and r.json()["size_bytes"] > 0, "firmware-info has metadata")
+
+    # New endpoint: latest reading has hrv_ms
+    r = requests.post(f"{BASE}/device/check-now", headers=H)
+    _check(r.status_code == 200 and "hrv_ms" in r.json() and 10 < r.json()["hrv_ms"] < 130, f"hrv_ms in bundle: {r.json().get('hrv_ms')}")
+
+    # New endpoint: sleep latest has epochs + respiratory_rate
+    r = requests.get(f"{BASE}/sleep/latest", headers=H)
+    s = r.json()
+    _check(len(s.get("epochs", [])) > 30, f"sleep epochs count: {len(s.get('epochs', []))}")
+    _check("respiratory_rate" in s, "sleep has respiratory_rate")
+    _check("avg_hrv_ms" in s, "sleep has avg_hrv_ms")
+
+    # Privacy export
+    r = requests.post(f"{BASE}/privacy/export", headers=H)
+    _check(r.status_code == 200 and "readings_count" in r.json(), f"privacy export ok ({r.json().get('readings_count')} readings)")
+
+    # Profile preferences
+    r = requests.put(f"{BASE}/profile", headers=H, json={"units": "imperial", "hr_zone_rest": 58, "hr_zone_max": 185})
+    _check(r.status_code == 200 and r.json()["units"] == "imperial", "profile prefs update")
+
+    # Privacy delete (this nukes the user — must be LAST)
+    r = requests.delete(f"{BASE}/privacy/data", headers=H)
+    _check(r.status_code == 200, "privacy delete account")
+    r = requests.get(f"{BASE}/auth/me", headers=H)
+    _check(r.status_code in (401, 404), f"deleted user can no longer auth (got {r.status_code})")
 
     print("\nALL POC TESTS PASSED \U0001F389")
 

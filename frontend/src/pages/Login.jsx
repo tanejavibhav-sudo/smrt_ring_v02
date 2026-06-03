@@ -55,6 +55,9 @@ export function Login() {
       <div className="mt-6 text-center text-sm text-[var(--ivory-mute)]">
         New here? <Link to="/auth/register" className="text-[var(--gold-300)]">Create an account</Link>
       </div>
+      <div className="mt-2 text-center text-sm">
+        <Link to="/auth/forgot-password" className="text-[var(--ivory-mute)] hover:text-[var(--gold-300)]" data-testid="forgot-password-link">Forgot password?</Link>
+      </div>
       <div className="mt-auto text-center text-[10px] text-[var(--ivory-mute)] tracking-widest pt-6">
         Demo: demo@aurique.com / Aurique123!
       </div>

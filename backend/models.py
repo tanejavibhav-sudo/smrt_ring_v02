@@ -36,6 +36,10 @@ class UserPublic(BaseModel):
     weight_kg: Optional[float] = None
     daily_step_goal: int = 8000
     daily_sleep_goal_hours: float = 8.0
+    units: Literal["metric", "imperial"] = "metric"
+    hr_zone_rest: int = 60
+    hr_zone_max: int = 180
+    avatar_url: Optional[str] = None
 
 
 class ProfileUpdate(BaseModel):
@@ -45,12 +49,31 @@ class ProfileUpdate(BaseModel):
     weight_kg: Optional[float] = None
     daily_step_goal: Optional[int] = None
     daily_sleep_goal_hours: Optional[float] = None
+    units: Optional[Literal["metric", "imperial"]] = None
+    hr_zone_rest: Optional[int] = None
+    hr_zone_max: Optional[int] = None
+    avatar_url: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+    expires_in: int = 1800  # access token TTL in seconds
     user: UserPublic
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=6)
 
 
 # ---------- Device ----------
@@ -124,10 +147,30 @@ class ReadingBundle(BaseModel):
     calories_delta: float
     stress: int  # 0-100
     recovery: int  # 0-100
+    hrv_ms: int = 0  # heart rate variability (RMSSD ms)
     source: Literal["manual", "auto"] = "auto"
 
 
 # ---------- Sleep ----------
+# ---------- Sleep ----------
+SleepStageT = Literal["awake", "rem", "light", "deep"]
+
+
+class SleepEpoch(BaseModel):
+    """A 5-minute window with classified stage + signals."""
+    timestamp: str
+    stage: SleepStageT
+    heart_rate: int
+    hrv_ms: int
+    movement: int  # 0-100
+
+
+class SleepInsight(BaseModel):
+    type: Literal["positive", "warning", "neutral"]
+    title: str
+    body: str
+
+
 class SleepSession(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
@@ -140,11 +183,15 @@ class SleepSession(BaseModel):
     light_minutes: int
     rem_minutes: int
     awake_minutes: int
-    sleep_score: int  # 0-100
+    sleep_score: int  # Aurique formula: dur 35% + deep 30% + REM 20% + interruptions 15%
     avg_heart_rate: int
+    avg_hrv_ms: int = 0
     avg_spo2: int
     avg_temp_c: float
-    stages: List[dict] = []  # [{stage, start, duration}]
+    respiratory_rate: float = 0.0
+    interruptions: int = 0
+    epochs: List[SleepEpoch] = []
+    stages: List[dict] = []  # legacy chunk-level rollup
 
 
 # ---------- Alerts ----------
@@ -153,6 +200,19 @@ AlertType = Literal[
     "abnormal_spo2", "firmware_available", "goal_reached", "info"
 ]
 AlertSeverity = Literal["info", "warning", "critical"]
+
+
+class Alert(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    type: AlertType
+    severity: AlertSeverity
+    title: str
+    message: str
+    created_at: str
+    read: bool = False
+rtSeverity = Literal["info", "warning", "critical"]
 
 
 class Alert(BaseModel):

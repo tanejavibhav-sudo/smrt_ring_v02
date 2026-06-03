@@ -18,6 +18,7 @@ import { Insights } from '@/pages/Insights';
 import { Device } from '@/pages/Device';
 import { Alerts } from '@/pages/Alerts';
 import { Profile } from '@/pages/Profile';
+import { ForgotPassword } from '@/pages/ForgotPassword';
 
 function Shell({ children }) {
   return <MobileShell>{children}</MobileShell>;
@@ -34,6 +35,7 @@ function App() {
               <Route path="/onboarding" element={<Shell><Onboarding /></Shell>} />
               <Route path="/auth/login" element={<Shell><Login /></Shell>} />
               <Route path="/auth/register" element={<Shell><Register /></Shell>} />
+              <Route path="/auth/forgot-password" element={<Shell><ForgotPassword /></Shell>} />
               <Route path="/pair" element={<Shell><ProtectedRoute><Pair /></ProtectedRoute></Shell>} />
               <Route path="/" element={<Shell><ProtectedRoute><Dashboard /></ProtectedRoute></Shell>} />
               <Route path="/heart-rate" element={<Shell><ProtectedRoute><HeartRate /></ProtectedRoute></Shell>} />

@@ -2,7 +2,7 @@ import React from 'react';
 import { BottomNav } from './BottomNav';
 import { useLocation } from 'react-router-dom';
 
-const HIDE_NAV_ROUTES = ['/welcome', '/onboarding', '/auth/login', '/auth/register', '/pair'];
+const HIDE_NAV_ROUTES = ['/welcome', '/onboarding', '/auth/login', '/auth/register', '/auth/forgot-password', '/pair'];
 
 export function MobileShell({ children, hideNav }) {
   const loc = useLocation();

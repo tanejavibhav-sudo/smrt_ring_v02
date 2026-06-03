@@ -33,16 +33,20 @@ from data_generator import (
     generate_history,
     generate_reading_bundle,
     generate_sleep_session,
+    generate_sleep_insights,
 )
 from models import (
     Alert,
     DeviceSettings,
     DiscoveredDevice,
     FirmwareUpdateState,
+    ForgotPasswordRequest,
     PairDeviceRequest,
     PairedDevice,
     ProfileUpdate,
     ReadingBundle,
+    RefreshRequest,
+    ResetPasswordRequest,
     SleepSession,
     TokenResponse,
     UserLogin,
@@ -73,6 +77,8 @@ readings_col = db.readings
 sleep_col = db.sleep_sessions
 alerts_col = db.alerts
 firmware_col = db.firmware_state
+refresh_col = db.refresh_tokens
+reset_col = db.password_resets
 
 
 # ---------- Helpers ----------
@@ -245,7 +251,28 @@ def _user_public(user: dict) -> dict:
         "weight_kg": user.get("weight_kg"),
         "daily_step_goal": user.get("daily_step_goal", 8000),
         "daily_sleep_goal_hours": user.get("daily_sleep_goal_hours", 8.0),
+        "units": user.get("units", "metric"),
+        "hr_zone_rest": user.get("hr_zone_rest", 60),
+        "hr_zone_max": user.get("hr_zone_max", 180),
+        "avatar_url": user.get("avatar_url"),
     }
+
+
+async def _issue_refresh_token(user_id: str) -> str:
+    token = _uid() + _uid()
+    await refresh_col.insert_one({
+        "token": token,
+        "user_id": user_id,
+        "created_at": _now(),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=60)).isoformat(),
+        "revoked": False,
+    })
+    return token
+
+
+def _token_pair(user: dict) -> dict:
+    access = create_access_token(user["id"], user["email"])
+    return {"access_token": access, "token_type": "bearer", "expires_in": 60 * 60 * 24 * 30}
 
 
 @api.post("/auth/register", response_model=TokenResponse)
@@ -261,10 +288,13 @@ async def register(body: UserRegister):
         "created_at": _now(),
         "daily_step_goal": 8000,
         "daily_sleep_goal_hours": 8.0,
+        "units": "metric",
+        "hr_zone_rest": 60,
+        "hr_zone_max": 180,
     }
     await users_col.insert_one(user.copy())
-    token = create_access_token(user["id"], user["email"])
-    return {"access_token": token, "token_type": "bearer", "user": _user_public(user)}
+    refresh = await _issue_refresh_token(user["id"])
+    return {**_token_pair(user), "refresh_token": refresh, "user": _user_public(user)}
 
 
 @api.post("/auth/login", response_model=TokenResponse)
@@ -272,8 +302,73 @@ async def login(body: UserLogin):
     user = await users_col.find_one({"email": body.email.lower()}, {"_id": 0})
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    token = create_access_token(user["id"], user["email"])
-    return {"access_token": token, "token_type": "bearer", "user": _user_public(user)}
+    refresh = await _issue_refresh_token(user["id"])
+    return {**_token_pair(user), "refresh_token": refresh, "user": _user_public(user)}
+
+
+@api.post("/auth/refresh")
+async def refresh_token(body: RefreshRequest):
+    record = await refresh_col.find_one({"token": body.refresh_token, "revoked": False})
+    if not record:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    try:
+        exp = datetime.fromisoformat(record["expires_at"])
+        if exp < datetime.now(timezone.utc):
+            raise HTTPException(status_code=401, detail="Refresh token expired")
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    user = await users_col.find_one({"id": record["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    # Rotate refresh
+    await refresh_col.update_one({"token": body.refresh_token}, {"$set": {"revoked": True}})
+    new_refresh = await _issue_refresh_token(user["id"])
+    return {**_token_pair(user), "refresh_token": new_refresh, "user": _user_public(user)}
+
+
+@api.post("/auth/logout")
+async def logout_endpoint(body: Optional[RefreshRequest] = None, user_id: str = Depends(get_current_user_id)):
+    if body and body.refresh_token:
+        await refresh_col.update_one({"token": body.refresh_token, "user_id": user_id}, {"$set": {"revoked": True}})
+    else:
+        await refresh_col.update_many({"user_id": user_id}, {"$set": {"revoked": True}})
+    return {"success": True}
+
+
+@api.post("/auth/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest):
+    user = await users_col.find_one({"email": body.email.lower()})
+    # Always return success to prevent email enumeration
+    if user:
+        token = _uid()
+        await reset_col.insert_one({
+            "token": token,
+            "user_id": user["id"],
+            "created_at": _now(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            "used": False,
+        })
+        logger.info("Password reset token for %s: %s (MOCK email)", body.email, token)
+        # In production: send email via SES/SendGrid. For demo: surface in response.
+        return {"success": True, "message": "If the email exists, a reset link has been sent.", "demo_token": token}
+    return {"success": True, "message": "If the email exists, a reset link has been sent."}
+
+
+@api.post("/auth/reset-password")
+async def reset_password(body: ResetPasswordRequest):
+    record = await reset_col.find_one({"token": body.token, "used": False})
+    if not record:
+        raise HTTPException(status_code=400, detail="Invalid or used reset token")
+    try:
+        if datetime.fromisoformat(record["expires_at"]) < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="Reset token expired")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid token")
+    new_hash = hash_password(body.new_password)
+    await users_col.update_one({"id": record["user_id"]}, {"$set": {"password_hash": new_hash}})
+    await reset_col.update_one({"token": body.token}, {"$set": {"used": True}})
+    await refresh_col.update_many({"user_id": record["user_id"]}, {"$set": {"revoked": True}})
+    return {"success": True, "message": "Password updated. Please sign in with your new password."}
 
 
 @api.get("/auth/me", response_model=UserPublic)
@@ -703,6 +798,69 @@ async def sleep_history(days: int = 7, user_id: str = Depends(get_current_user_i
     return {"sessions": rows}
 
 
+@api.get("/sleep/insights")
+async def sleep_insights_latest(user_id: str = Depends(get_current_user_id)):
+    """Return contextual insight cards for the most recent sleep session."""
+    session = await sleep_col.find_one({"user_id": user_id}, {"_id": 0}, sort=[("start_time", -1)])
+    if not session:
+        return {"insights": []}
+    return {"insights": generate_sleep_insights(session), "session_id": session["id"]}
+
+
+@api.get("/sleep/report/{period}")
+async def sleep_report(period: Literal["weekly", "monthly"], user_id: str = Depends(get_current_user_id)):
+    days = 7 if period == "weekly" else 30
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    sessions = await sleep_col.find(
+        {"user_id": user_id, "start_time": {"$gte": cutoff}},
+        {"_id": 0, "epochs": 0},
+    ).sort("start_time", -1).to_list(length=60)
+
+    if not sessions:
+        return {"period": period, "sessions": [], "avg_score": None, "best_night": None, "worst_night": None, "insights": []}
+
+    avg_score = round(sum(s["sleep_score"] for s in sessions) / len(sessions))
+    avg_total = round(sum(s["total_minutes"] for s in sessions) / len(sessions))
+    avg_deep = round(sum(s["deep_minutes"] for s in sessions) / len(sessions))
+    avg_rem = round(sum(s["rem_minutes"] for s in sessions) / len(sessions))
+    avg_hrv = round(sum(s.get("avg_hrv_ms", 0) for s in sessions) / len(sessions))
+
+    sorted_sessions = sorted(sessions, key=lambda s: s["sleep_score"])
+    worst = sorted_sessions[0]
+    best = sorted_sessions[-1]
+
+    insights: List[dict] = []
+    if avg_score < 60:
+        insights.append({"type": "warning", "title": f"Tough {period.replace('ly', '')} for sleep",
+                         "body": f"Your average score was {avg_score}. Try to lock in a consistent bedtime."})
+    elif avg_score >= 80:
+        insights.append({"type": "positive", "title": f"Excellent sleep {period.replace('ly', '')}",
+                         "body": f"Average score of {avg_score} — your body is getting the recovery it needs."})
+    else:
+        insights.append({"type": "neutral", "title": "Steady recovery",
+                         "body": f"Average score of {avg_score}. A few tweaks could push you into the optimal range."})
+
+    if avg_hrv >= 50:
+        insights.append({"type": "positive", "title": "Strong HRV trend",
+                         "body": f"Average HRV of {avg_hrv} ms reflects great cardiovascular recovery."})
+    elif avg_hrv > 0 and avg_hrv < 25:
+        insights.append({"type": "warning", "title": "HRV trending low",
+                         "body": "Your overnight HRV is depressed — review caffeine, alcohol, and bedtime stress."})
+
+    return {
+        "period": period,
+        "sessions": sessions,
+        "avg_score": avg_score,
+        "avg_total_minutes": avg_total,
+        "avg_deep_minutes": avg_deep,
+        "avg_rem_minutes": avg_rem,
+        "avg_hrv_ms": avg_hrv,
+        "best_night": best,
+        "worst_night": worst,
+        "insights": insights,
+    }
+
+
 # ---------- Alerts ----------
 @api.get("/alerts")
 async def list_alerts(user_id: str = Depends(get_current_user_id), limit: int = 50):
@@ -740,6 +898,75 @@ async def dev_set_battery(body: BatteryOverride, user_id: str = Depends(get_curr
     device["battery_level"] = body.level
     await _maybe_alert_low_battery(user_id, device)
     return {"battery_level": body.level}
+
+
+# ---------- Firmware metadata ----------
+@api.get("/device/firmware-info")
+async def firmware_info(user_id: str = Depends(get_current_user_id)):
+    """Return the latest firmware metadata: current + latest version, changelog, size, download URL."""
+    device = await devices_col.find_one({"user_id": user_id}, {"_id": 0})
+    if not device:
+        raise HTTPException(status_code=404, detail="No paired device")
+    current = device["firmware_version"]
+    latest = device["latest_firmware"]
+    return {
+        "current_version": current,
+        "latest_version": latest,
+        "update_required": current != latest,
+        "changelog": (
+            "v1.5.0\n"
+            "\u2022 15% better heart rate accuracy at low PPG signal\n"
+            "\u2022 Improved sleep onset detection\n"
+            "\u2022 New skin temperature baseline calibration\n"
+            "\u2022 Reduced overnight battery drain by 8%\n"
+            "\u2022 Bug fixes and stability improvements"
+        ),
+        "size_bytes": 1_245_184,  # ~1.2 MB
+        "download_url": f"https://firmware.aurique.local/aurique-ring-{latest}.bin",
+    }
+
+
+# ---------- Privacy / Data Export & Delete (GDPR/DPDP) ----------
+@api.post("/privacy/export")
+async def privacy_export(user_id: str = Depends(get_current_user_id)):
+    """Return all data associated with this user in a single JSON bundle."""
+    user = await users_col.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    device = await devices_col.find_one({"user_id": user_id}, {"_id": 0})
+    readings = await readings_col.find({"user_id": user_id}, {"_id": 0}).to_list(length=100000)
+    sleeps = await sleep_col.find({"user_id": user_id}, {"_id": 0}).to_list(length=1000)
+    alerts = await alerts_col.find({"user_id": user_id}, {"_id": 0}).to_list(length=10000)
+    return {
+        "exported_at": _now(),
+        "format_version": "1.0",
+        "user": user,
+        "device": device,
+        "readings_count": len(readings),
+        "readings": readings,
+        "sleep_sessions_count": len(sleeps),
+        "sleep_sessions": sleeps,
+        "alerts_count": len(alerts),
+        "alerts": alerts,
+    }
+
+
+@api.delete("/privacy/data")
+async def privacy_delete_account(user_id: str = Depends(get_current_user_id)):
+    """Permanently delete this user and ALL associated data (GDPR right to erasure)."""
+    user = await users_col.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    # Refuse to delete demo user (so the demo never breaks)
+    if user.get("email") == "demo@aurique.com":
+        raise HTTPException(status_code=403, detail="The demo account cannot be deleted.")
+    await users_col.delete_one({"id": user_id})
+    await devices_col.delete_many({"user_id": user_id})
+    await readings_col.delete_many({"user_id": user_id})
+    await sleep_col.delete_many({"user_id": user_id})
+    await alerts_col.delete_many({"user_id": user_id})
+    await firmware_col.delete_many({"user_id": user_id})
+    await refresh_col.delete_many({"user_id": user_id})
+    await reset_col.delete_many({"user_id": user_id})
+    return {"success": True, "message": "Your account and all data have been permanently deleted."}
 
 
 # ---------- Wire up ----------
