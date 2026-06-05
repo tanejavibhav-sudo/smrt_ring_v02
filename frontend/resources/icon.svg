@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E0E14"/>
+      <stop offset="100%" stop-color="#05050A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="rgba(232,204,171,0.18)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F4E4D9"/>
+      <stop offset="35%" stop-color="#E8CCAB"/>
+      <stop offset="70%" stop-color="#C9A36A"/>
+      <stop offset="100%" stop-color="#8B6B3D"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <g transform="translate(512 512)">
+    <!-- 17 gold dots forming the Aurique diamond mark, scaled to 1024 canvas -->
+    <!-- row offsets relative to center: each cell ~58px -->
+    <!-- top -->
+    <circle cx="0" cy="-180" r="14" fill="url(#gold)"/>
+    <!-- row 2 -->
+    <circle cx="-58" cy="-122" r="20" fill="url(#gold)"/>
+    <circle cx="58"  cy="-122" r="20" fill="url(#gold)"/>
+    <!-- row 3 -->
+    <circle cx="-116" cy="-64" r="22" fill="url(#gold)"/>
+    <circle cx="-39"  cy="-64" r="34" fill="url(#gold)"/>
+    <circle cx="39"   cy="-64" r="34" fill="url(#gold)"/>
+    <circle cx="116"  cy="-64" r="22" fill="url(#gold)"/>
+    <!-- center row -->
+    <circle cx="-87"  cy="0" r="28" fill="url(#gold)"/>
+    <circle cx="0"    cy="0" r="46" fill="url(#gold)"/>
+    <circle cx="87"   cy="0" r="28" fill="url(#gold)"/>
+    <!-- row 5 -->
+    <circle cx="-116" cy="64" r="22" fill="url(#gold)"/>
+    <circle cx="-39"  cy="64" r="34" fill="url(#gold)"/>
+    <circle cx="39"   cy="64" r="34" fill="url(#gold)"/>
+    <circle cx="116"  cy="64" r="22" fill="url(#gold)"/>
+    <!-- row 6 -->
+    <circle cx="-58" cy="122" r="20" fill="url(#gold)"/>
+    <circle cx="58"  cy="122" r="20" fill="url(#gold)"/>
+    <!-- bottom -->
+    <circle cx="0" cy="180" r="14" fill="url(#gold)"/>
+  </g>
+</svg>
