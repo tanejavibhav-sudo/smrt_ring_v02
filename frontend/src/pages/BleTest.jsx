@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bluetooth, BluetoothSearching, BluetoothConnected, BluetoothOff, Heart, Battery, Cpu, Radio, Trash2, Power, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Bluetooth, BluetoothSearching, BluetoothConnected, BluetoothOff, Heart, Battery, Cpu, Radio, Trash2, Power, AlertCircle, CheckCircle2, Hash, Copy } from 'lucide-react';
 import { bleAdapter } from '../lib/bleAdapter';
 import { GlassCard } from '../components/GlassCard';
 import { PageHeader } from '../components/PageHeader';
@@ -35,6 +35,9 @@ export function BleTest() {
   const [battery, setBattery] = useState(null);
   const [hr, setHr] = useState(null);
   const [firmware, setFirmware] = useState(null);
+  const [manufacturer, setManufacturer] = useState(null);
+  const [lastRecord, setLastRecord] = useState(null);
+  const [packetCount, setPacketCount] = useState(0);
   const [log, setLog] = useState([]);
   const unsubscribeRef = useRef(null);
   const logScrollerRef = useRef(null);
@@ -126,6 +129,9 @@ export function BleTest() {
       setBattery(null);
       setHr(null);
       setFirmware(null);
+      setManufacturer(null);
+      setLastRecord(null);
+      setPacketCount(0);
       setBusy(false);
     }
   };
@@ -182,8 +188,14 @@ export function BleTest() {
     append('cmd', 'subscribe to TX characteristic …');
     try {
       const off = await bleAdapter.subscribe(activeId, (frame) => {
-        const hex = (frame.bytes || []).map((b) => b.toString(16).padStart(2, '0')).join(' ');
-        append('info', `← ${hex}`);
+        setPacketCount((c) => c + 1);
+        if (frame.kind === 'history' && frame.record) {
+          setLastRecord(frame.record);
+          const r = frame.record;
+          append('ok', `← history #${r.indexNumber}/${r.totalNumber}  hr=${r.heartRate ?? '–'} spo2=${r.bloodOxygen ?? '–'} hrv=${r.heartRateVariability ?? '–'} steps=${r.stepCount}`);
+        } else {
+          append('info', `← ${frame.hex || ''}`);
+        }
       });
       if (off) {
         unsubscribeRef.current = off;
@@ -194,6 +206,28 @@ export function BleTest() {
     } catch (e) {
       append('err', `Subscribe failed: ${e?.message || e}`);
     } finally { setBusy(false); }
+  };
+
+  const doReadManufacturer = async () => {
+    if (!activeId) return;
+    setBusy(true);
+    append('cmd', 'read manufacturer (180A / 2A29) …');
+    try {
+      const v = await bleAdapter.readManufacturer(activeId);
+      setManufacturer(v);
+      append(v ? 'ok' : 'warn', v ? `Manufacturer: ${v}` : 'Manufacturer characteristic not exposed');
+    } catch (e) {
+      append('err', `Manufacturer read failed: ${e?.message || e}`);
+    } finally { setBusy(false); }
+  };
+
+  const copyText = (text, label) => {
+    try {
+      if (navigator?.clipboard?.writeText) navigator.clipboard.writeText(text);
+      append('ok', `Copied ${label}`);
+    } catch {
+      append('warn', 'Clipboard not available');
+    }
   };
 
   const clearLog = () => setLog([]);
@@ -233,6 +267,45 @@ export function BleTest() {
               <AlertCircle size={14} className="mt-0.5 shrink-0" /> No real BLE on this platform. Install the iOS/Android build or open this page in Chrome on Android to see real hardware.
             </div>
           )}
+        </GlassCard>
+
+        {/* GATT registry */}
+        <GlassCard>
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] flex items-center gap-1.5">
+              <Hash size={11} className="text-[var(--gold-300)]" /> BraveChip GATT registry
+            </div>
+            <span className="text-[9.5px] text-[var(--ivory-mute)] tracking-wider uppercase">ChipletRing-APPSDK</span>
+          </div>
+          <div className="flex flex-col gap-1.5" data-testid="ble-uuid-registry">
+            {[
+              { label: 'Primary Service', uuid: bleAdapter.uuids.primaryService, tag: 'service' },
+              { label: 'Write (TX → ring)', uuid: bleAdapter.uuids.primaryWrite, tag: 'write' },
+              { label: 'Notify (RX ← ring)', uuid: bleAdapter.uuids.primaryNotify, tag: 'notify' },
+              { label: 'ECG Service', uuid: bleAdapter.uuids.ecgService, tag: 'service' },
+              { label: 'OTA Service (AMOTA)', uuid: bleAdapter.uuids.otaService, tag: 'service' },
+              { label: 'HR Measurement', uuid: bleAdapter.uuids.hrMeasurement, tag: 'sig' },
+              { label: 'Battery Level', uuid: bleAdapter.uuids.batteryLevel, tag: 'sig' },
+            ].map((row) => (
+              <div
+                key={row.uuid}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[rgba(248,243,236,0.03)] border border-[var(--hairline)]"
+                data-testid={`uuid-row-${row.tag}`}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] text-[var(--ivory-dim)] truncate">{row.label}</div>
+                  <div className="text-[10px] font-mono text-[var(--gold-300)] truncate">{row.uuid}</div>
+                </div>
+                <button
+                  onClick={() => copyText(row.uuid, row.label)}
+                  className="text-[var(--ivory-mute)] hover:text-[var(--gold-300)] shrink-0 p-1"
+                  aria-label={`Copy ${row.label}`}
+                >
+                  <Copy size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
         </GlassCard>
 
         {/* Action buttons */}
@@ -293,7 +366,7 @@ export function BleTest() {
         {connected && (
           <GlassCard>
             <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)] mb-3">Sensor reads</div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button data-testid="ble-read-battery" onClick={doReadBattery} disabled={busy} className="btn-ghost py-2 px-2 text-[11px] flex flex-col items-center gap-1">
                 <Battery size={16} className="text-[var(--gold-300)]" />
                 <span className="text-[10px]">Battery</span>
@@ -309,6 +382,11 @@ export function BleTest() {
                 <span className="text-[10px]">Firmware</span>
                 <span className="font-display gold-text text-[11px] break-all leading-tight">{firmware || '—'}</span>
               </button>
+              <button data-testid="ble-read-mfg" onClick={doReadManufacturer} disabled={busy} className="btn-ghost py-2 px-2 text-[11px] flex flex-col items-center gap-1">
+                <Hash size={16} className="text-[var(--gold-300)]" />
+                <span className="text-[10px]">Manufacturer</span>
+                <span className="font-display gold-text text-[11px] break-all leading-tight">{manufacturer || '—'}</span>
+              </button>
             </div>
             <button
               data-testid="ble-subscribe"
@@ -317,8 +395,41 @@ export function BleTest() {
               className="btn-gold w-full mt-3 py-2.5 text-xs flex items-center justify-center gap-2"
             >
               <Radio size={14} className={unsubscribeRef.current ? 'animate-pulse' : ''} />
-              {unsubscribeRef.current ? 'Stop notifications' : 'Subscribe to notifications'}
+              {unsubscribeRef.current ? `Stop notifications (${packetCount} pkts)` : 'Subscribe to notifications'}
             </button>
+          </GlassCard>
+        )}
+
+        {/* Last parsed history record */}
+        {connected && lastRecord && (
+          <GlassCard>
+            <div className="flex items-center justify-between mb-3">
+              <div className="text-[10px] tracking-[0.24em] uppercase text-[var(--ivory-mute)]">Last parsed record</div>
+              <span className="text-[9.5px] text-[var(--gold-300)] tracking-wider uppercase">#{lastRecord.indexNumber}/{lastRecord.totalNumber}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center" data-testid="ble-last-record">
+              {[
+                { l: 'HR', v: lastRecord.heartRate, u: 'bpm' },
+                { l: 'SpO₂', v: lastRecord.bloodOxygen, u: '%' },
+                { l: 'HRV', v: lastRecord.heartRateVariability, u: 'ms' },
+                { l: 'Steps', v: lastRecord.stepCount, u: '' },
+                { l: 'Skin', v: lastRecord.temperature, u: '°C' },
+                { l: 'Stress', v: lastRecord.stressIndex, u: '' },
+              ].map((m) => (
+                <div key={m.l} className="rounded-lg border border-[var(--hairline)] bg-[rgba(248,243,236,0.03)] py-2">
+                  <div className="text-[9px] tracking-wider uppercase text-[var(--ivory-mute)]">{m.l}</div>
+                  <div className="font-display gold-text text-sm mt-0.5">{m.v != null && m.v !== 0 ? `${m.v}${m.u}` : '—'}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] text-[var(--ivory-mute)]">
+              <div>Sleep: <span className="text-[var(--ivory)]">{lastRecord.sleepStage}</span></div>
+              <div>Activity: <span className="text-[var(--ivory)]">{lastRecord.exerciseIntensity}</span></div>
+              <div className="col-span-2">Timestamp: <span className="text-[var(--ivory)]">{new Date(lastRecord.timestamp * 1000).toLocaleString()}</span></div>
+              {lastRecord.rrIntervals?.length > 0 && (
+                <div className="col-span-2">RR intervals ({lastRecord.rrIntervals.length}): <span className="font-mono text-[var(--ivory)]">{lastRecord.rrIntervals.slice(0, 6).join(', ')}{lastRecord.rrIntervals.length > 6 ? '…' : ''}</span></div>
+              )}
+            </div>
           </GlassCard>
         )}
 

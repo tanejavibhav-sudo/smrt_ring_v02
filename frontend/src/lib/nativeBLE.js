@@ -1,46 +1,21 @@
 /**
- * Native BLE service — Capacitor-only wrapper around @capacitor-community/bluetooth-le.
- * On the web (PWA) Capacitor.isNativePlatform() is false so methods short-circuit;
- * the simulated deviceService is used instead.
+ * Native BLE service — Capacitor wrapper around
+ * `@capacitor-community/bluetooth-le`. On web (PWA) `Capacitor.isNativePlatform()`
+ * is false and every method short-circuits so the bleAdapter can fall back
+ * to Web Bluetooth or backend simulation.
  *
- * Replace SERVICE_UUID + CHAR_UUIDs below with values from the BraveChip
- * ChipletRing-APPSDK datasheet and implement parseFrame() per the vendor's
- * byte-layout spec.
+ * All UUIDs come from the centralised registry at `./ble/uuids` which is
+ * itself sourced from the BraveChip ChipletRing-APPSDK (see that file for
+ * provenance + protocol reference).
  */
 import { Capacitor } from '@capacitor/core';
 import { BleClient, numbersToDataView, dataViewToNumbers } from '@capacitor-community/bluetooth-le';
-
-// === BraveChip Aurique ring UUIDs (from BCLRingSDK_New 1.1.18) ===
-// Source: ChipletRing-APPSDK iOS framework abi.json
-const AURIQUE_PRIMARY_SERVICE = '5833FF01-9B8B-5191-6142-22A4536EF123';
-const AURIQUE_TX_NOTIFY_CHAR  = '5833FF02-9B8B-5191-6142-22A4536EF123'; // ring → app stream
-const AURIQUE_RX_WRITE_CHAR   = '5833FF03-9B8B-5191-6142-22A4536EF123'; // app → ring commands
-const AURIQUE_CONFIG_CHAR     = '5833FF04-9B8B-5191-6142-22A4536EF123';
-
-// Auxiliary BAE800xx service (used for device info / battery on newer firmware)
-const AURIQUE_AUX_SERVICE     = 'BAE80001-4F05-4503-8E65-3AF1F7329D1F';
-const AURIQUE_AUX_NOTIFY      = 'BAE80010-4F05-4503-8E65-3AF1F7329D1F';
-const AURIQUE_AUX_WRITE       = 'BAE80011-4F05-4503-8E65-3AF1F7329D1F';
-
-// Legacy Apollo / OTA (00002760-08C2-11E1-9073-0E8AC72Exxxx)
-//   svc: ...E1001   RX (write): ...E0001   TX (notify): ...E0002
-const APOLLO_OTA_SERVICE      = '00002760-08C2-11E1-9073-0E8AC72E1001';
-const APOLLO_OTA_WRITE_CHAR   = '00002760-08C2-11E1-9073-0E8AC72E0001';
-const APOLLO_OTA_NOTIFY_CHAR  = '00002760-08C2-11E1-9073-0E8AC72E0002';
-
-// Standard Bluetooth SIG profiles (also present on the ring)
-const SERVICE_UUID = AURIQUE_PRIMARY_SERVICE;
-const HR_CHAR_UUID = '00002a37-0000-1000-8000-00805f9b34fb';
-const BATTERY_SERVICE = '0000180f-0000-1000-8000-00805f9b34fb';
-const BATTERY_CHAR = '00002a19-0000-1000-8000-00805f9b34fb';
-
-// Aliases used by the rest of this file
-const AURIQUE_SERVICE = AURIQUE_PRIMARY_SERVICE;
-const AURIQUE_TX_CHAR = AURIQUE_TX_NOTIFY_CHAR;
-const AURIQUE_RX_CHAR = AURIQUE_RX_WRITE_CHAR;
+import { UUID, SCAN_FILTERS } from './ble/uuids';
+import { parseFrame, encodeCommand } from './ble/frameParser';
 
 export const nativeBLE = {
   platform: 'native',
+  uuids: UUID,
 
   isNative() {
     return Capacitor.isNativePlatform();
@@ -51,21 +26,13 @@ export const nativeBLE = {
     await BleClient.initialize({ androidNeverForLocation: true });
   },
 
-  isConnected(deviceId) {
-    // Capacitor BLE plugin doesn't expose a sync check; the adapter caller
-    // tracks state. Returning false is safe: it only affects UI.
+  /**
+   * Capacitor BLE plugin doesn't expose a sync `isConnected` — the
+   * adapter caller tracks state. Returning false is safe; only UI is
+   * affected.
+   */
+  isConnected() {
     return false;
-  },
-
-  async readFirmwareVersion(deviceId) {
-    if (!this.isNative()) return null;
-    try {
-      const dv = await BleClient.read(deviceId, '0000180a-0000-1000-8000-00805f9b34fb', '00002a26-0000-1000-8000-00805f9b34fb');
-      const bytes = dataViewToNumbers(dv);
-      return String.fromCharCode(...bytes);
-    } catch {
-      return null;
-    }
   },
 
   async requestPermissions() {
@@ -86,9 +53,26 @@ export const nativeBLE = {
 
     const found = new Map();
     await BleClient.requestLEScan(
-      { services: [], allowDuplicates: false, namePrefix: 'Aurique' },
+      {
+        // No `services` filter — the ring's advertising payload may not
+        // include the service UUID. We post-filter by name prefix.
+        allowDuplicates: false,
+      },
       (result) => {
-        if (result.device && result.device.deviceId) found.set(result.device.deviceId, result);
+        const dev = result?.device;
+        if (!dev?.deviceId) return;
+        const name = dev.name || dev.localName || '';
+        const matchesPrefix = SCAN_FILTERS.namePrefixes.some((p) =>
+          name.toLowerCase().startsWith(p.toLowerCase())
+        );
+        // Keep advertised devices that match a prefix OR advertise one of
+        // our known services (Capacitor returns serviceUUIDs in result).
+        const matchesService =
+          Array.isArray(result.serviceUUIDs) &&
+          result.serviceUUIDs.some((u) =>
+            SCAN_FILTERS.services.includes((u || '').toLowerCase())
+          );
+        if (matchesPrefix || matchesService) found.set(dev.deviceId, result);
       }
     );
     await new Promise((r) => setTimeout(r, durationMs));
@@ -96,17 +80,19 @@ export const nativeBLE = {
 
     return Array.from(found.values()).map((r) => ({
       id: r.device.deviceId,
-      name: r.device.name || 'Aurique Device',
+      name: r.device.name || r.device.localName || 'Aurique Device',
       model: 'Ring Pro',
       type: 'ring',
       rssi: r.rssi ?? -60,
       color: 'Rose Gold',
+      _real: true,
     }));
   },
 
   async connect(deviceId) {
     if (!this.isNative()) return;
-    await BleClient.connect(deviceId, () => console.log('Aurique device disconnected'));
+    await BleClient.connect(deviceId, () => console.log('[nativeBLE] device disconnected'));
+    return { id: deviceId };
   },
 
   async disconnect(deviceId) {
@@ -117,7 +103,7 @@ export const nativeBLE = {
   async readBattery(deviceId) {
     if (!this.isNative()) return null;
     try {
-      const dv = await BleClient.read(deviceId, BATTERY_SERVICE, BATTERY_CHAR);
+      const dv = await BleClient.read(deviceId, UUID.batteryService, UUID.batteryLevel);
       const bytes = dataViewToNumbers(dv);
       return bytes[0] ?? null;
     } catch {
@@ -126,31 +112,71 @@ export const nativeBLE = {
   },
 
   async readHeartRate(deviceId) {
+    // Standard 0x2A37 HR Measurement is notify-only on most devices; this
+    // helper is best-effort — callers should prefer subscribe() for live.
     if (!this.isNative()) return null;
     try {
-      const dv = await BleClient.read(deviceId, SERVICE_UUID, HR_CHAR_UUID);
+      const dv = await BleClient.read(deviceId, UUID.hrService, UUID.hrMeasurement);
       const bytes = dataViewToNumbers(dv);
-      return bytes[1] ?? null;
+      const flags = bytes[0] ?? 0;
+      const is16 = flags & 0x01;
+      return is16 ? (bytes[1] | (bytes[2] << 8)) : (bytes[1] ?? null);
     } catch {
       return null;
     }
   },
 
+  async readFirmwareVersion(deviceId) {
+    if (!this.isNative()) return null;
+    try {
+      const dv = await BleClient.read(deviceId, UUID.deviceInfo, UUID.firmwareRev);
+      const bytes = dataViewToNumbers(dv);
+      return String.fromCharCode(...bytes).trim();
+    } catch {
+      return null;
+    }
+  },
+
+  async readManufacturer(deviceId) {
+    if (!this.isNative()) return null;
+    try {
+      const dv = await BleClient.read(deviceId, UUID.deviceInfo, UUID.manufacturer);
+      return String.fromCharCode(...dataViewToNumbers(dv)).trim();
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Subscribe to the primary notify characteristic. The vendor SDK
+   * streams history records here as a packed little-endian struct —
+   * see `ble/frameParser.js` for the layout.
+   *
+   * `onFrame` is called with a normalised frame object:
+   *   { kind, record?, opcode?, hex, raw, bytes }
+   */
   async subscribe(deviceId, onFrame) {
-    if (!this.isNative()) return;
-    await BleClient.startNotifications(deviceId, AURIQUE_SERVICE, AURIQUE_TX_CHAR, (value) => {
+    if (!this.isNative()) return null;
+    const cb = (value) => {
       const bytes = dataViewToNumbers(value);
-      onFrame(this.parseFrame(bytes));
-    });
+      const parsed = parseFrame(bytes);
+      onFrame({ ...parsed, bytes });
+    };
+    await BleClient.startNotifications(deviceId, UUID.primaryService, UUID.primaryNotify, cb);
+    return async () => {
+      try {
+        await BleClient.stopNotifications(deviceId, UUID.primaryService, UUID.primaryNotify);
+      } catch { /* noop */ }
+    };
   },
 
-  async write(deviceId, command) {
+  /**
+   * Write a raw command frame to the primary write characteristic.
+   * Use the `OPCODE` constants from `ble/frameParser` for known commands.
+   */
+  async write(deviceId, opcode, payload = []) {
     if (!this.isNative()) return;
-    await BleClient.write(deviceId, AURIQUE_SERVICE, AURIQUE_RX_CHAR, numbersToDataView(command));
-  },
-
-  parseFrame(bytes) {
-    if (bytes.length < 2) return { opcode: 0, payload: [] };
-    return { opcode: bytes[0], payload: bytes.slice(1, bytes.length - 1) };
+    const bytes = encodeCommand(opcode, payload);
+    await BleClient.write(deviceId, UUID.primaryService, UUID.primaryWrite, numbersToDataView(bytes));
   },
 };

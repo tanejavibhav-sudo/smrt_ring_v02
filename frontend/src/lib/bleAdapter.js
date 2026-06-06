@@ -12,6 +12,8 @@
 import { Capacitor } from '@capacitor/core';
 import { nativeBLE } from './nativeBLE';
 import { webBLE } from './webBLE';
+import { UUID } from './ble/uuids';
+import { OPCODE } from './ble/frameParser';
 
 function _pick() {
   if (Capacitor.isNativePlatform()) return { ...nativeBLE, platform: 'native' };
@@ -37,6 +39,10 @@ export const bleAdapter = {
       default: return 'Simulation (backend)';
     }
   },
+  /** Centralised UUID registry (BraveChip ChipletRing). */
+  uuids: UUID,
+  opcodes: OPCODE,
+
   // ── Methods proxied to the chosen implementation ─────────────────────
   async initialize() { return _impl ? _impl.initialize() : null; },
   async requestPermissions() { return _impl ? _impl.requestPermissions() : false; },
@@ -47,5 +53,7 @@ export const bleAdapter = {
   async readBattery(deviceId) { return _impl ? _impl.readBattery(deviceId) : null; },
   async readHeartRate(deviceId) { return _impl ? _impl.readHeartRate(deviceId) : null; },
   async readFirmwareVersion(deviceId) { return _impl && _impl.readFirmwareVersion ? _impl.readFirmwareVersion(deviceId) : null; },
+  async readManufacturer(deviceId) { return _impl && _impl.readManufacturer ? _impl.readManufacturer(deviceId) : null; },
   async subscribe(deviceId, onFrame) { return _impl ? _impl.subscribe(deviceId, onFrame) : null; },
+  async write(deviceId, opcode, payload) { return _impl && _impl.write ? _impl.write(deviceId, opcode, payload) : null; },
 };

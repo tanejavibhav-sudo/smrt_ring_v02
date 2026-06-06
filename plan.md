@@ -1,6 +1,30 @@
 # Aurique Connect — Development Plan (mobile-first PWA)
 
-## STATUS: PHASE 1 + 2 + 3 COMPLETE ✓
+## STATUS: PHASE 1 + 2 + 3 + 4 + 5 + 6 + 7 COMPLETE ✓
+
+### Phase 7: BraveChip SDK UUID Wiring + Frame Parser — DONE
+- Decompiled `ChipletRing-1.3.3-release.aar` (`com/lm/sdk/BLEService`) and cross-referenced cloud protocol doc to extract authoritative GATT UUIDs:
+  - **Primary data service**: `974cbe40-3e83-465e-acde-6f92fe712134` (write `…41`, notify `…43`)
+  - **ECG/waveform service**: `BAE80001-4F05-4503-8E65-3AF1F7329D1F` (write `…10`, notify `…11`)
+  - **Apollo AMOTA OTA**: `00002760-08C2-11E1-9073-0E8AC72E1001` (write `…0001`, notify `…0002`)
+  - **Nordic DFU**: `0000fe59-…`
+  - **Standard SIG**: HR (180D/2A37), Battery (180F/2A19), Device Info (180A/2A26/2A29)
+- Created `/app/frontend/src/lib/ble/uuids.js` as single source of truth with `UUID`, `SIG`, `SCAN_FILTERS` exports.
+- Created `/app/frontend/src/lib/ble/frameParser.js` implementing the documented 25-byte little-endian history record layout (timestamp / steps / HR / SpO2 / HRV / stress / temp / activity / sleep stage / RR intervals). Includes `OPCODE` registry (verified: 0x3E ECG) and a TODO-marked generic command encoder (vendor framing/CRC not published).
+- Refactored `nativeBLE.js` + `webBLE.js` to consume the registry, removed placeholders, added `readManufacturer` + structured `subscribe(callback)` that emits `{ kind, record, hex, raw, bytes }`.
+- Updated `bleAdapter.js` to expose `uuids`, `opcodes`, `write(deviceId, opcode, payload)`, `readManufacturer`.
+- Upgraded `/ble-test` screen: new **BraveChip GATT registry card** lists every UUID with copy-to-clipboard, new **Last parsed record** card surfaces decoded HR/SpO2/HRV/steps/skin temp/stress/sleep stage/RR intervals once notifications are subscribed, manufacturer read button added, packet counter on subscribe button.
+- esbuild compile clean, screenshot verified on preview.
+
+### Phase 6: Capacitor + 3-layer BLE Adapter — DONE
+- Capacitor wrapper for iOS/Android, splash/icons, `/app/MOBILE_BUILD_GUIDE.md`.
+- 3-layer BLE adapter: `bleAdapter.js` → routes to `nativeBLE.js` (Capacitor BLE) or `webBLE.js` (Web Bluetooth) with backend simulation fallback.
+- `/ble-test` diagnostic screen for verifying real hardware.
+
+### Phase 5: files.zip parity gaps — DONE
+- HRV metric, 5-min sleep epochs + timeline, Aurique scoring formula, weekly/monthly reports, refresh tokens, user preferences, firmware metadata, privacy export/delete, native-port reference files.
+- Daily Sleep chart redesigned to match hypnogram reference.
+- Global "Check Now" ad-hoc measurement on HR, SpO2, Skin Temp, Stress, HRV.
 
 ### Phase 1: POC (combined) — DONE
 - `/app/backend/poc_test.py` covers 30+ checks: auth, scan, pair-with-one-device-lock, check-now, history, insights daily/weekly/monthly, sleep, low-battery alert, disconnect→409 → reconnect, firmware update progress, settings (incl. invalid interval rejection), factory reset, demo login.

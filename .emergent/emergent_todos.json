@@ -1,30 +1,26 @@
 [
   {
-    "content": "Backend: HRV + sleep epochs + Aurique scoring + insights + reports + refresh + forgot/reset + privacy + firmware metadata + user prefs",
+    "content": "Grep BraveChip SDK for GATT Service/Characteristic UUIDs",
     "status": "completed"
   },
   {
-    "content": "Frontend: refresh token interceptor + Forgot password screen",
+    "content": "Inspect SDK Doc/ folder for protocol spec",
     "status": "completed"
   },
   {
-    "content": "Frontend: Sleep stage timeline + HRV + insights cards + weekly/monthly tabs",
+    "content": "Inject discovered UUIDs into nativeBLE.js and webBLE.js",
     "status": "completed"
   },
   {
-    "content": "Frontend: Dashboard HRV card; Profile units toggle + HR zones + privacy actions",
+    "content": "Implement history-record frame parser (offsets from SDK doc)",
     "status": "completed"
   },
   {
-    "content": "Frontend: Firmware screen shows changelog + size",
+    "content": "Surface UUIDs + connection diagnostics in /ble-test screen",
     "status": "completed"
   },
   {
-    "content": "Native port reference files + GAP_ANALYSIS.md",
+    "content": "Run esbuild check and screenshot verification",
     "status": "completed"
-  },
-  {
-    "content": "End-to-end testing (testing_agent_v3) for v1.1 additions",
-    "status": "in_progress"
   }
 ]

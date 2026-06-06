@@ -1,32 +1,15 @@
 /**
- * Web Bluetooth adapter — same surface as nativeBLE so they're interchangeable.
+ * Web Bluetooth adapter — mirrors the surface of nativeBLE so they're
+ * interchangeable behind `bleAdapter`.
  *
- * Available on Chrome / Edge / Opera on Android & desktop. NOT supported on
- * iOS Safari (Apple does not implement Web Bluetooth). On unsupported browsers
- * `isAvailable()` returns false and the deviceService falls back to the
- * backend simulation.
+ * Available on Chrome / Edge / Opera (Android + desktop). iOS Safari is
+ * not supported — we fall back to backend simulation there.
  *
- * Uses standard Bluetooth SIG profiles by default (Heart Rate + Battery)
- * so any generic BLE ring is discoverable. Override with the BraveChip
- * vendor UUIDs once integrated.
+ * All UUIDs come from `./ble/uuids` (sourced from the BraveChip
+ * ChipletRing-APPSDK).
  */
-
-// === BraveChip Aurique ring UUIDs (from BCLRingSDK_New 1.1.18) ===
-const AURIQUE_PRIMARY_SERVICE = '5833ff01-9b8b-5191-6142-22a4536ef123';
-const AURIQUE_TX_NOTIFY_CHAR  = '5833ff02-9b8b-5191-6142-22a4536ef123';
-const AURIQUE_RX_WRITE_CHAR   = '5833ff03-9b8b-5191-6142-22a4536ef123';
-const AURIQUE_AUX_SERVICE     = 'bae80001-4f05-4503-8e65-3af1f7329d1f';
-const APOLLO_OTA_SERVICE      = '00002760-08c2-11e1-9073-0e8ac72e1001';
-
-const HR_SERVICE = 0x180d;
-const HR_CHAR = 0x2a37;
-const BATTERY_SERVICE = 0x180f;
-const BATTERY_CHAR = 0x2a19;
-const DEVICE_INFO_SERVICE = 0x180a;
-const FIRMWARE_CHAR = 0x2a26;
-
-const AURIQUE_SERVICE = AURIQUE_PRIMARY_SERVICE;
-const AURIQUE_TX_CHAR = AURIQUE_TX_NOTIFY_CHAR;
+import { UUID, SIG, SCAN_FILTERS } from './ble/uuids';
+import { parseFrame, encodeCommand } from './ble/frameParser';
 
 /** In-memory registry of GATT servers, keyed by device.id */
 const _connections = new Map();
@@ -37,38 +20,40 @@ function _isAvailable() {
 
 export const webBLE = {
   platform: 'web-bluetooth',
+  uuids: UUID,
 
   isAvailable: _isAvailable,
 
-  async initialize() { /* nothing to initialize on the web */ },
+  async initialize() { /* nothing to initialise on the web */ },
 
   async requestPermissions() {
-    // Web Bluetooth requests permission at the moment of `requestDevice`
+    // Web Bluetooth grants permission only at the moment of requestDevice.
     return _isAvailable();
   },
 
   /**
-   * Web Bluetooth requires a user gesture and shows a chooser; we cannot
-   * return a list of nearby devices without the user selecting one. So we
-   * surface exactly the device the user picks (one at a time).
+   * Web Bluetooth requires a user gesture and shows a chooser — we
+   * surface whatever device the user picks (one at a time).
    */
   async scan() {
     if (!_isAvailable()) return [];
     try {
       const device = await navigator.bluetooth.requestDevice({
-        // Discover by Aurique primary service OR name prefix (firmware variants
-        // expose different services; we accept any matching).
         filters: [
-          { services: [AURIQUE_PRIMARY_SERVICE] },
-          { services: [AURIQUE_AUX_SERVICE] },
-          { services: [APOLLO_OTA_SERVICE] },
-          { namePrefix: 'Aurique' },
-          { namePrefix: 'AUR' },
-          { namePrefix: 'BCL' },
+          { services: [UUID.primaryService] },
+          { services: [UUID.ecgService] },
+          { services: [UUID.otaService] },
+          { services: [UUID.nordicDfuService] },
+          ...SCAN_FILTERS.namePrefixes.map((namePrefix) => ({ namePrefix })),
         ],
         optionalServices: [
-          BATTERY_SERVICE, DEVICE_INFO_SERVICE, HR_SERVICE,
-          AURIQUE_PRIMARY_SERVICE, AURIQUE_AUX_SERVICE, APOLLO_OTA_SERVICE,
+          UUID.primaryService,
+          UUID.ecgService,
+          UUID.otaService,
+          UUID.nordicDfuService,
+          SIG.battery,
+          SIG.heartRate,
+          SIG.deviceInfo,
         ],
       });
       return [{
@@ -79,9 +64,9 @@ export const webBLE = {
         rssi: -55,
         color: 'Rose Gold',
         _device: device,
+        _real: true,
       }];
     } catch (e) {
-      // User cancelled chooser
       if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError')) return [];
       throw e;
     }
@@ -115,8 +100,8 @@ export const webBLE = {
     const c = _connections.get(deviceId);
     if (!c) return null;
     try {
-      const svc = await c.server.getPrimaryService(BATTERY_SERVICE);
-      const ch = await svc.getCharacteristic(BATTERY_CHAR);
+      const svc = await c.server.getPrimaryService(SIG.battery);
+      const ch = await svc.getCharacteristic(SIG.batteryLvl);
       const dv = await ch.readValue();
       return dv.getUint8(0);
     } catch {
@@ -128,28 +113,27 @@ export const webBLE = {
     const c = _connections.get(deviceId);
     if (!c) return null;
     try {
-      const svc = await c.server.getPrimaryService(HR_SERVICE);
-      const ch = await svc.getCharacteristic(HR_CHAR);
-      // HR is a notify-only characteristic on many devices, so start
-      // notifications and read the first value.
-      return new Promise(async (resolve) => {
+      const svc = await c.server.getPrimaryService(SIG.heartRate);
+      const ch = await svc.getCharacteristic(SIG.hrMeasure);
+      // HR Measurement is notify-only on most rings — we briefly subscribe
+      // and resolve with the first value (or null after 5s timeout).
+      return await new Promise(async (resolve) => {
+        const cleanup = (val) => {
+          ch.removeEventListener('characteristicvaluechanged', handler);
+          ch.stopNotifications().catch(() => {});
+          resolve(val);
+        };
         const handler = (evt) => {
           const dv = evt.target.value;
           const flags = dv.getUint8(0);
           const is16 = flags & 0x01;
           const hr = is16 ? dv.getUint16(1, true) : dv.getUint8(1);
-          ch.removeEventListener('characteristicvaluechanged', handler);
-          ch.stopNotifications().catch(() => {});
-          resolve(hr);
+          cleanup(hr);
         };
         try {
           await ch.startNotifications();
           ch.addEventListener('characteristicvaluechanged', handler);
-          setTimeout(() => {
-            ch.removeEventListener('characteristicvaluechanged', handler);
-            ch.stopNotifications().catch(() => {});
-            resolve(null);
-          }, 5000);
+          setTimeout(() => cleanup(null), 5000);
         } catch {
           resolve(null);
         }
@@ -163,27 +147,46 @@ export const webBLE = {
     const c = _connections.get(deviceId);
     if (!c) return null;
     try {
-      const svc = await c.server.getPrimaryService(DEVICE_INFO_SERVICE);
-      const ch = await svc.getCharacteristic(FIRMWARE_CHAR);
+      const svc = await c.server.getPrimaryService(SIG.deviceInfo);
+      const ch = await svc.getCharacteristic(SIG.firmwareRev);
       const dv = await ch.readValue();
-      return new TextDecoder().decode(dv);
+      return new TextDecoder().decode(dv).trim();
     } catch {
       return null;
     }
   },
 
+  async readManufacturer(deviceId) {
+    const c = _connections.get(deviceId);
+    if (!c) return null;
+    try {
+      const svc = await c.server.getPrimaryService(SIG.deviceInfo);
+      const ch = await svc.getCharacteristic(SIG.manufacturer);
+      const dv = await ch.readValue();
+      return new TextDecoder().decode(dv).trim();
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Subscribe to the primary notify characteristic (974cbe43). Each
+   * payload is run through `parseFrame` so consumers receive a
+   * structured `{ kind, record?, hex, raw, bytes }` object.
+   */
   async subscribe(deviceId, onFrame) {
     const c = _connections.get(deviceId);
     if (!c) return null;
     try {
-      const svc = await c.server.getPrimaryService(AURIQUE_SERVICE);
-      const ch = await svc.getCharacteristic(AURIQUE_TX_CHAR);
+      const svc = await c.server.getPrimaryService(UUID.primaryService);
+      const ch = await svc.getCharacteristic(UUID.primaryNotify);
       await ch.startNotifications();
       const handler = (evt) => {
         const dv = evt.target.value;
         const bytes = [];
         for (let i = 0; i < dv.byteLength; i++) bytes.push(dv.getUint8(i));
-        onFrame({ bytes, raw: dv });
+        const parsed = parseFrame(bytes);
+        onFrame({ ...parsed, bytes });
       };
       ch.addEventListener('characteristicvaluechanged', handler);
       return async () => {
@@ -192,6 +195,24 @@ export const webBLE = {
       };
     } catch {
       return null;
+    }
+  },
+
+  /**
+   * Write a raw command frame to 974cbe41.
+   * Pair with `OPCODE` from `ble/frameParser` for known commands.
+   */
+  async write(deviceId, opcode, payload = []) {
+    const c = _connections.get(deviceId);
+    if (!c) throw new Error('not connected');
+    try {
+      const svc = await c.server.getPrimaryService(UUID.primaryService);
+      const ch = await svc.getCharacteristic(UUID.primaryWrite);
+      const bytes = encodeCommand(opcode, payload);
+      await ch.writeValueWithoutResponse(new Uint8Array(bytes));
+      return true;
+    } catch (e) {
+      return false;
     }
   },
 };
