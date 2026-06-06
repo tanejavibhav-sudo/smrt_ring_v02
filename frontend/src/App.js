@@ -19,6 +19,7 @@ import { Device } from '@/pages/Device';
 import { Alerts } from '@/pages/Alerts';
 import { Profile } from '@/pages/Profile';
 import { ForgotPassword } from '@/pages/ForgotPassword';
+import { BleTest } from '@/pages/BleTest';
 
 function Shell({ children }) {
   return <MobileShell>{children}</MobileShell>;
@@ -49,6 +50,7 @@ function App() {
               <Route path="/device" element={<Shell><ProtectedRoute><Device /></ProtectedRoute></Shell>} />
               <Route path="/alerts" element={<Shell><ProtectedRoute><Alerts /></ProtectedRoute></Shell>} />
               <Route path="/profile" element={<Shell><ProtectedRoute><Profile /></ProtectedRoute></Shell>} />
+              <Route path="/ble-test" element={<Shell><ProtectedRoute><BleTest /></ProtectedRoute></Shell>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AnimatePresence>

@@ -1,19 +1,38 @@
 /**
  * Aurique DeviceService
  *
- * This service abstracts the smart ring / bracelet over a thin API surface that
- * intentionally mirrors what a real BLE manager (e.g. react-native-ble-plx)
- * would expose. In this build, all reads/writes proxy to the backend which
- * simulates device behavior. Swapping in a real BLE implementation later
- * only requires replacing the bodies of these methods.
+ * This service abstracts the smart ring / bracelet. It uses two layers:
+ *
+ *   1. **bleAdapter** (real BLE) — Capacitor native on mobile, Web Bluetooth
+ *      in compatible browsers. Used for raw radio operations (scan, connect,
+ *      live sensor reads).
+ *   2. **Backend simulation** — Used as the source of truth for paired-device
+ *      state, history, insights, alerts, scheduled readings. Also the
+ *      fallback on platforms with no BLE (iOS Safari, etc.).
+ *
+ * The two layers cooperate: when real BLE is available, scan returns a merged
+ * list (real devices + sample Aurique devices from the simulator so the UI
+ * is testable without hardware). Pairing always records the device on the
+ * server so the rest of the app keeps working unchanged.
  */
 import { api } from './api';
+import { bleAdapter } from './bleAdapter';
 
 export const deviceService = {
+  // Expose BLE adapter metadata so screens can show the active transport.
+  get bleAdapter() { return bleAdapter; },
+
   // Discovery
   async scan() {
-    const { data } = await api.get('/device/scan');
-    return data;
+    const tasks = [api.get('/device/scan').then((r) => r.data).catch(() => [])];
+    if (bleAdapter.available) {
+      tasks.push(bleAdapter.scan().catch(() => []));
+    }
+    const [backendDevices, bleDevices] = await Promise.all(tasks);
+    // Merge: real BLE devices first (clearly labeled), then sample devices.
+    const real = (bleDevices || []).map((d) => ({ ...d, _real: true }));
+    const sim = (backendDevices || []).filter((b) => !real.some((r) => r.id === b.id));
+    return [...real, ...sim];
   },
 
   // Pairing

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Battery, BatteryLow, Bluetooth, BluetoothOff, RefreshCw, Download, Trash2, Settings as SettingsIcon, ChevronRight, AlertTriangle } from 'lucide-react';
+import { Battery, BatteryLow, Bluetooth, BluetoothOff, RefreshCw, Download, Trash2, Settings as SettingsIcon, ChevronRight, AlertTriangle, Radio } from 'lucide-react';
 import { deviceService } from '../lib/deviceService';
 import { GlassCard } from '../components/GlassCard';
 import { PageHeader } from '../components/PageHeader';
@@ -196,6 +196,14 @@ export function Device() {
               </button>
             </div>
           ))}
+        </GlassCard>
+
+        {/* Danger zone */}
+        <GlassCard className="mt-4">
+          <button data-testid="open-ble-test" onClick={() => navigate('/ble-test')} className="w-full flex items-center justify-between py-2 group">
+            <span className="flex items-center gap-2 text-sm text-[var(--ivory-dim)]"><Radio size={16} /> BLE diagnostics</span>
+            <ChevronRight size={16} className="text-[var(--ivory-mute)]" />
+          </button>
         </GlassCard>
 
         {/* Danger zone */}
