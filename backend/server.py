@@ -970,6 +970,8 @@ async def privacy_delete_account(user_id: str = Depends(get_current_user_id)):
 
 
 # ---------- Wire up ----------
+from aurique_simulator_router import sim_router
+api.include_router(sim_router)
 app.include_router(api)
 
 app.add_middleware(

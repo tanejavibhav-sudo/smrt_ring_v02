@@ -212,16 +212,3 @@ class Alert(BaseModel):
     message: str
     created_at: str
     read: bool = False
-rtSeverity = Literal["info", "warning", "critical"]
-
-
-class Alert(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    user_id: str
-    type: AlertType
-    severity: AlertSeverity
-    title: str
-    message: str
-    created_at: str
-    read: bool = False

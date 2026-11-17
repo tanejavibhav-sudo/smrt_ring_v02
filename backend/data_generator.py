@@ -308,17 +308,6 @@ def generate_sleep_insights(session: dict) -> List[dict]:
             "body": "Your sleep metrics look balanced. Keep maintaining a consistent bedtime.",
         })
     return insights
-    """HRV (RMSSD ms). Inversely correlated with HR & stress; higher at night."""
-    h = _hour_fraction(ts)
-    base = 42
-    if 0 <= h <= 6:
-        base = 55  # higher overnight
-    elif 22 <= h <= 24:
-        base = 48
-    elif 12 <= h <= 18:
-        base = 35
-    hr_factor = max(0, (hr - 60)) * -0.3
-    return max(12, min(120, int(round(base + hr_factor + random.gauss(0, 5)))))
 
 
 def generate_reading_bundle(user_id: str, device_id: str, weight_kg: float = 60.0,

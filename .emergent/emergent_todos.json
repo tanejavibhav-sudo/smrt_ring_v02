@@ -1,26 +1,34 @@
 [
   {
-    "content": "Grep BraveChip SDK for GATT Service/Characteristic UUIDs",
+    "content": "Clone & verify Goodix GR551x SDK (goodix-ble/GR551x.SDK v2.1.1)",
     "status": "completed"
   },
   {
-    "content": "Inspect SDK Doc/ folder for protocol spec",
+    "content": "FCC ID lookup — flag CSSR11 not registered, manufacturer HuaxinZhi confirmed via CSSR9",
     "status": "completed"
   },
   {
-    "content": "Inject discovered UUIDs into nativeBLE.js and webBLE.js",
+    "content": "Write comprehensive multi-phase implementation plan (plan.md)",
     "status": "completed"
   },
   {
-    "content": "Implement history-record frame parser (offsets from SDK doc)",
+    "content": "Design native Aurique GATT protocol spec doc (UUIDs, chars, binary packet layouts)",
     "status": "completed"
   },
   {
-    "content": "Surface UUIDs + connection diagnostics in /ble-test screen",
+    "content": "Scaffold firmware project at /app/firmware/aurique with Goodix SDK references",
     "status": "completed"
   },
   {
-    "content": "Run esbuild check and screenshot verification",
+    "content": "Extend backend simulator to emit Aurique native protocol frames + expose via /api",
+    "status": "completed"
+  },
+  {
+    "content": "Add 'Simulated' badge to mobile UI where data source is non-real",
+    "status": "completed"
+  },
+  {
+    "content": "Parity tests for CRC16 + spec test vectors — all 7 pass",
     "status": "completed"
   }
 ]

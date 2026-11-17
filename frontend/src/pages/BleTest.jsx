@@ -11,6 +11,7 @@ import { Bluetooth, BluetoothSearching, BluetoothConnected, BluetoothOff, Heart,
 import { bleAdapter } from '../lib/bleAdapter';
 import { GlassCard } from '../components/GlassCard';
 import { PageHeader } from '../components/PageHeader';
+import { SimBadge } from '../components/SimBadge';
 
 function fmtTime() {
   const d = new Date();
@@ -236,6 +237,7 @@ export function BleTest() {
     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] tracking-[0.2em] uppercase ${bleAdapter.available ? 'gold-fill-soft border border-[var(--hairline-strong)] text-[var(--gold-300)]' : 'border border-[var(--rose)] text-[var(--rose)]'}`}>
       {bleAdapter.available ? <Bluetooth size={11} /> : <BluetoothOff size={11} />}
       {bleAdapter.label}
+      {bleAdapter.platform === 'simulation' && <SimBadge size="xs" label="SIM" className="ml-1" />}
     </span>
   );
 
