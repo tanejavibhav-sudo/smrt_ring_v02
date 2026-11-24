@@ -2,13 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
-:root {
-  --bg-deep: #0A0A0F;
-  --bg-base: #0E0E14;
-  --bg-raised: #15151E;
-  --bg-card: rgba(28, 24, 34, 0.55);
+/* ============================================================
+   Aurique design tokens
+   Two themes: Onyx (evening, default) · Pearl (day)
+   Every surface, text color, hairline and CTA swaps via these
+   tokens so a single `data-theme=` attribute flips the app.
+   ============================================================ */
+
+:root,
+:root[data-theme='onyx'] {
+  /* Surface stack (outer → innermost) */
+  --surface-page:    #0A0A0F;
+  --surface-raised:  #141017;
+  --surface-hero:    #16121B;
+  --surface-metric:  #130F15;
+  --surface-pill:    rgba(248, 243, 236, 0.04);
+
+  /* Typography */
+  --text-primary:    #F8F3EC;
+  --text-secondary:  rgba(248, 243, 236, 0.72);
+  --text-mute:       rgba(248, 243, 236, 0.45);
+
+  /* Hairlines */
+  --hairline:        rgba(201, 163, 106, 0.16);
+  --hairline-strong: rgba(201, 163, 106, 0.42);
+
+  /* Gold ramp (identical across themes — the brand accent) */
   --gold-100: #F4E4D9;
   --gold-200: #E8CCAB;
   --gold-300: #D8B584;
@@ -16,16 +37,65 @@
   --gold-500: #B68A52;
   --gold-600: #8B6B3D;
   --gold-700: #5C4528;
-  --ivory: #F8F3EC;
-  --ivory-dim: rgba(248, 243, 236, 0.72);
-  --ivory-mute: rgba(248, 243, 236, 0.45);
-  --rose: #E5B6A9;
-  --hairline: rgba(201, 163, 106, 0.18);
-  --hairline-strong: rgba(201, 163, 106, 0.42);
-  --danger: #E08B7D;
+
+  /* Semantic */
+  --rose:    #E5B6A9;
+  --danger:  #E08B7D;
   --success: #B8D8B8;
+  --ivory:   #F8F3EC;
+  --ivory-dim: var(--text-secondary);
+  --ivory-mute: var(--text-mute);
+
+  /* CTA (TAKE A READING pill) — GOLD in Onyx */
+  --cta-bg:        linear-gradient(135deg, #E8CCAB 0%, #C9A36A 55%, #8B6B3D 100%);
+  --cta-fg:        #1A1208;
+  --cta-shadow:    0 8px 28px rgba(201, 163, 106, 0.30), inset 0 1px 0 rgba(255,255,255,0.45);
+
+  /* Ring background track */
+  --ring-track:    rgba(248, 243, 236, 0.08);
+
+  /* Page gradient halos */
+  --halo-top:    radial-gradient(ellipse 90% 60% at 50% -20%, rgba(201,163,106,0.16), transparent 70%);
+  --halo-bottom: radial-gradient(ellipse 70% 50% at 50% 100%, rgba(201,163,106,0.07), transparent 70%);
+  --page-bg:     linear-gradient(180deg, #0B0B12 0%, #07070C 100%);
 }
 
+:root[data-theme='pearl'] {
+  --surface-page:    #F6EFE5;
+  --surface-raised:  #ECE2D5;
+  --surface-hero:    #E7DBCC;
+  --surface-metric:  #EFE5D8;
+  --surface-pill:    rgba(60, 46, 32, 0.06);
+
+  --text-primary:    #2A2320;
+  --text-secondary:  #6B5E52;
+  --text-mute:       #9E8E7F;
+
+  --hairline:        rgba(60, 46, 32, 0.10);
+  --hairline-strong: rgba(60, 46, 32, 0.22);
+
+  --rose:    #B86B5B;
+  --danger:  #A3523F;
+  --success: #6C8F6E;
+  --ivory:   #2A2320;
+  --ivory-dim: var(--text-secondary);
+  --ivory-mute: var(--text-mute);
+
+  /* CTA — CHARCOAL pill in Pearl (reference) */
+  --cta-bg:        linear-gradient(180deg, #2A2320 0%, #1E1816 100%);
+  --cta-fg:        #F6EFE5;
+  --cta-shadow:    0 8px 24px rgba(60, 46, 32, 0.22), inset 0 1px 0 rgba(255,255,255,0.08);
+
+  --ring-track:    rgba(60, 46, 32, 0.10);
+
+  --halo-top:    radial-gradient(ellipse 90% 60% at 50% -20%, rgba(216, 181, 132, 0.28), transparent 70%);
+  --halo-bottom: radial-gradient(ellipse 70% 50% at 50% 100%, rgba(216, 181, 132, 0.14), transparent 70%);
+  --page-bg:     linear-gradient(180deg, #F6EFE5 0%, #EFE4D3 100%);
+}
+
+/* ============================================================
+   Globals
+   ============================================================ */
 * {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -33,28 +103,23 @@
 
 html, body, #root {
   height: 100%;
-  background: #050507;
-  color: var(--ivory);
+  background: var(--surface-page);
+  color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   overscroll-behavior-y: contain;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 
 body {
   margin: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201, 163, 106, 0.12), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 50% 110%, rgba(201, 163, 106, 0.06), transparent 70%),
-    #050507;
+    var(--halo-top),
+    var(--halo-bottom),
+    var(--page-bg);
 }
 
-.font-display {
-  font-family: 'Cormorant Garamond', 'Times New Roman', serif;
-  letter-spacing: 0.01em;
-}
-
-.font-tracking-wide {
-  letter-spacing: 0.22em;
-}
+.font-display { font-family: 'Cormorant Garamond', 'Times New Roman', serif; letter-spacing: 0.01em; }
+.font-mono    { font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; }
 
 /* Mobile-first shell */
 .shell {
@@ -64,29 +129,22 @@ body {
   min-height: 100vh;
   position: relative;
   background:
-    radial-gradient(ellipse 90% 60% at 50% -20%, rgba(201, 163, 106, 0.16), transparent 70%),
-    radial-gradient(ellipse 70% 50% at 50% 100%, rgba(201, 163, 106, 0.07), transparent 70%),
-    linear-gradient(180deg, #0B0B12 0%, #07070C 100%);
+    var(--halo-top),
+    var(--halo-bottom),
+    var(--page-bg);
   overflow: hidden;
-  box-shadow: 0 0 80px rgba(201, 163, 106, 0.05);
+  transition: background 0.35s ease;
 }
 
 @media (min-width: 481px) {
-  .shell {
-    border-left: 1px solid var(--hairline);
-    border-right: 1px solid var(--hairline);
-  }
+  .shell { border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
 }
 
-.shell-scroll {
-  position: relative;
-  padding-bottom: 96px;
-}
+.shell-scroll { position: relative; padding-bottom: 96px; }
 
-/* Glass card */
+/* Glass card (reused hairline frame) */
 .glass {
-  background:
-    linear-gradient(135deg, rgba(248, 243, 236, 0.04), rgba(248, 243, 236, 0.01));
+  background: var(--surface-raised);
   border: 1px solid var(--hairline);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -95,21 +153,24 @@ body {
   overflow: hidden;
 }
 
-.glass::before {
+.glass-hairline::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 22px;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(232, 204, 171, 0.45), transparent 40%, transparent 60%, rgba(232, 204, 171, 0.20));
+  background: linear-gradient(135deg, rgba(232, 204, 171, 0.35), transparent 40%, transparent 60%, rgba(232, 204, 171, 0.15));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
           mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
           mask-composite: exclude;
   pointer-events: none;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
+[data-theme='pearl'] .glass-hairline::before { opacity: 0; }
+
+/* Gold text (hero numbers and Lumière wordmark) */
 .gold-text {
   background: linear-gradient(135deg, #F4E4D9 0%, #E8CCAB 30%, #C9A36A 60%, #B68A52 100%);
   -webkit-background-clip: text;
@@ -118,65 +179,56 @@ body {
   color: transparent;
 }
 
-.gold-fill {
-  background: linear-gradient(135deg, #F4E4D9 0%, #E8CCAB 28%, #C9A36A 60%, #8B6B3D 100%);
+[data-theme='pearl'] .gold-text {
+  background: linear-gradient(135deg, #B68A52 0%, #8B6B3D 55%, #5C4528 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.gold-fill-soft {
-  background: linear-gradient(135deg, rgba(244, 228, 217, 0.18), rgba(201, 163, 106, 0.10));
-}
+.gold-fill        { background: linear-gradient(135deg, #F4E4D9 0%, #E8CCAB 28%, #C9A36A 60%, #8B6B3D 100%); }
+.gold-fill-soft   { background: linear-gradient(135deg, rgba(244,228,217,0.18), rgba(201,163,106,0.10)); }
 
+/* ============================================================
+   Buttons
+   ============================================================ */
 .btn-gold {
-  background: linear-gradient(135deg, #F4E4D9 0%, #E8CCAB 30%, #C9A36A 65%, #8B6B3D 100%);
-  color: #1A1208;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+  text-transform: uppercase;
   border: none;
   border-radius: 999px;
-  padding: 16px 28px;
+  padding: 14px 24px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 28px rgba(201, 163, 106, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--cta-shadow);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
   cursor: pointer;
 }
-
-.btn-gold:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 32px rgba(201, 163, 106, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-
-.btn-gold:active {
-  transform: translateY(0);
-}
-
-.btn-gold:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
-}
+.btn-gold:hover   { transform: translateY(-1px); }
+.btn-gold:active  { transform: translateY(0); }
+.btn-gold:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .btn-ghost {
-  background: rgba(248, 243, 236, 0.04);
+  background: var(--surface-pill);
   border: 1px solid var(--hairline);
-  color: var(--ivory);
+  color: var(--text-primary);
   border-radius: 999px;
-  padding: 14px 24px;
+  padding: 12px 20px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
 }
-
-.btn-ghost:hover {
-  background: rgba(248, 243, 236, 0.08);
-  border-color: var(--hairline-strong);
-}
+.btn-ghost:hover { background: var(--surface-raised); border-color: var(--hairline-strong); }
 
 .input-luxe {
-  background: rgba(248, 243, 236, 0.04);
+  background: var(--surface-pill);
   border: 1px solid var(--hairline);
-  color: var(--ivory);
+  color: var(--text-primary);
   border-radius: 14px;
   padding: 14px 16px;
   font-size: 15px;
@@ -184,99 +236,59 @@ body {
   width: 100%;
   transition: border-color 0.2s ease;
 }
+.input-luxe:focus { outline: none; border-color: var(--gold-400); }
+.input-luxe::placeholder { color: var(--text-mute); }
 
-.input-luxe:focus {
-  outline: none;
-  border-color: var(--gold-400);
-  background: rgba(248, 243, 236, 0.06);
-}
-
-.input-luxe::placeholder {
-  color: var(--ivory-mute);
-}
-
-/* Gold particle backdrop */
+/* ============================================================
+   Decorative
+   ============================================================ */
 .particles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0;
 }
+.particles::before, .particles::after {
+  content: ''; position: absolute; width: 380px; height: 380px;
+  border-radius: 50%; filter: blur(80px); opacity: 0.35;
+}
+.particles::before { background: radial-gradient(circle, rgba(232,204,171,0.55), transparent 60%); top: -120px; left: -100px; }
+.particles::after  { background: radial-gradient(circle, rgba(184,142,96,0.45), transparent 60%); bottom: -140px; right: -120px; }
+[data-theme='pearl'] .particles::before,
+[data-theme='pearl'] .particles::after { opacity: 0.18; }
 
-.particles::before,
-.particles::after {
-  content: '';
-  position: absolute;
-  width: 380px; height: 380px;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.35;
-}
+.hairline { height: 1px; background: linear-gradient(90deg, transparent, var(--hairline-strong), transparent); }
 
-.particles::before {
-  background: radial-gradient(circle, rgba(232, 204, 171, 0.55), transparent 60%);
-  top: -120px; left: -100px;
-}
-.particles::after {
-  background: radial-gradient(circle, rgba(184, 142, 96, 0.45), transparent 60%);
-  bottom: -140px; right: -120px;
-}
+/* Pulses */
+@keyframes pulse-ring { 0% { transform: scale(0.85); opacity: 0.8; } 100% { transform: scale(1.45); opacity: 0; } }
+.pulse-ring { animation: pulse-ring 1.5s ease-out infinite; }
 
-/* Hairline divider */
-.hairline {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--hairline-strong), transparent);
-}
+@keyframes pulse-soft { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.pulse-soft { animation: pulse-soft 1.2s ease-in-out infinite; }
 
-/* Pulse ring (for HR) */
-@keyframes pulse-ring {
-  0% { transform: scale(0.85); opacity: 0.8; }
-  100% { transform: scale(1.45); opacity: 0; }
-}
-.pulse-ring {
-  animation: pulse-ring 1.5s ease-out infinite;
-}
+@keyframes ripple { 0% { transform: scale(0.5); opacity: 0.85; } 100% { transform: scale(2.6); opacity: 0; } }
+.ripple { animation: ripple 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
 
-@keyframes pulse-soft {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
-.pulse-soft {
-  animation: pulse-soft 1.2s ease-in-out infinite;
-}
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.shimmer { background: linear-gradient(90deg, transparent, rgba(232, 204, 171, 0.25), transparent); background-size: 200% 100%; animation: shimmer 2.4s linear infinite; }
 
-/* Scan ripple */
-@keyframes ripple {
-  0% { transform: scale(0.5); opacity: 0.85; }
-  100% { transform: scale(2.6); opacity: 0; }
-}
-.ripple {
-  animation: ripple 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.shimmer {
-  background: linear-gradient(90deg, transparent, rgba(232, 204, 171, 0.25), transparent);
-  background-size: 200% 100%;
-  animation: shimmer 2.4s linear infinite;
-}
-
-/* Hide scrollbars but keep functionality */
+/* Scroll hides */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* Selection */
-::selection {
-  background: rgba(201, 163, 106, 0.35);
-  color: var(--ivory);
-}
+::selection { background: rgba(201, 163, 106, 0.35); color: var(--text-primary); }
 
-/* Status bar mock */
-.status-bar {
-  height: env(safe-area-inset-top, 0);
-  min-height: 12px;
+/* Status bar padding */
+.status-bar { height: env(safe-area-inset-top, 0); min-height: 12px; }
+
+/* Small ornamental divider used in Dashboard */
+.today-divider {
+  display: flex; align-items: center; justify-content: center;
+  gap: 14px;
+  color: var(--text-mute);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+.today-divider::before, .today-divider::after {
+  content: ''; width: 36px; height: 1px; background: var(--hairline-strong);
 }
